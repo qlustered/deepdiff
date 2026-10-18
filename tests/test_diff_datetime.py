@@ -191,6 +191,13 @@ class TestDiffDatetime:
         diff = DeepDiff([td1], [td2], truncate_datetime='second', ignore_order=True)
         assert {"values_changed": {"root[0]": {"new_value": td2, "old_value": td1}}} == diff
 
+    def test_temporal_values_with_significant_digits(self):
+        assert DeepHash(timedelta(seconds=1), significant_digits=2)[timedelta(seconds=1)]
+        assert not DeepDiff([timedelta(1)], [timedelta(1)], ignore_order=True, ignore_numeric_type_changes=True)
+        diff = DeepDiff(np.datetime64("2020-01-01"), np.datetime64("2020-01-02"), significant_digits=2)
+        assert diff == {"values_changed": {"root": {
+            "new_value": np.datetime64("2020-01-02"), "old_value": np.datetime64("2020-01-01")}}}
+
 
 class TestTemporalDictionaryKeys:
     def test_ignore_numeric_types_with_datetime_key(self):
