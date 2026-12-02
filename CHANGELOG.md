@@ -1,5 +1,8 @@
 # DeepDiff Change log
 
+- Unreleased
+    - Fixed `exclude_regex_paths` being ignored by the `threshold_to_diff_deeper` shortcut, so a dict whose differing keys are all regex-excluded is no longer reported as a whole `values_changed` (issue #487).
+
 - v9-2-0
     - Added `iterable_match_keys` to match list items by key per path, e.g. `{"root['orders']": "order_id", "root['orders'][*]['lines']": ("sku", "warehouse")}`. Inserted, removed and reordered records are reported per record at real list indexes, and `Delta` round-trips (#664)
     - Support for Python 3.15
