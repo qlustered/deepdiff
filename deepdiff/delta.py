@@ -488,8 +488,10 @@ class Delta:
             if(insert and elem < len(obj)):  # type: ignore
                 obj.insert(elem, None)  # type: ignore
 
+            # Copy so that each application owns its value instead of sharing
+            # the one stored in the diff between results.
             self._set_new_value(parent, parent_to_obj_elem, parent_to_obj_action,
-                                obj, elements, path, elem, action, new_value)
+                                obj, elements, path, elem, action, deepcopy(new_value))
 
     def _do_values_changed(self):
         values_changed = self.diff.get('values_changed')
@@ -598,7 +600,9 @@ class Delta:
                     self._raise_or_log(TYPE_CHANGE_FAIL_MSG.format(obj[elem], value.get('new_type', 'unknown'), e))  # type: ignore
                     continue
             else:
-                new_value = value['new_value']
+                # Copy so that each application owns its value instead of
+                # sharing the one stored in the diff between results.
+                new_value = deepcopy(value['new_value'])
 
             self._set_new_value(parent, parent_to_obj_elem, parent_to_obj_action,
                                 obj, elements, path, elem, action, new_value)
@@ -680,13 +684,13 @@ class Delta:
                 for opcode in opcodes:    
                     if opcode.tag == 'replace':
                         # Replace items in list a[i1:i2] with b[j1:j2]
-                        transformed.extend(opcode.new_values)
+                        transformed.extend(deepcopy(opcode.new_values))
                     elif opcode.tag == 'delete':
                         # Delete items from list a[i1:i2], so we do nothing here
                         continue
                     elif opcode.tag == 'insert':
                         # Insert items from list b[j1:j2] into the new list
-                        transformed.extend(opcode.new_values)
+                        transformed.extend(deepcopy(opcode.new_values))
                     elif opcode.tag == 'equal':
                         # Items are the same in both lists, so we add them to the result
                         transformed.extend(obj[opcode.t1_from_index:opcode.t1_to_index])  # type: ignore
@@ -745,7 +749,9 @@ class Delta:
             elements, parent, parent_to_obj_elem, parent_to_obj_action, obj, elem, action = elem_and_details
             obj = self._get_elem_and_compare_to_old_value(
                 obj, path_for_err_reporting=path, expected_old_value=None, elem=elem, action=action, forced_old_value=set())
-            new_value = getattr(obj, func)(value)
+            # Copy added set members so results do not share the objects
+            # stored in the diff between applications.
+            new_value = getattr(obj, func)(deepcopy(value) if func == 'union' else value)
             set_parent = self.get_nested_obj(obj=self, elements=elements[:-1])
             replace = getattr(set_parent, '_replace', None)
             if hasattr(set_parent, '_fields') and callable(replace):
@@ -826,7 +832,9 @@ class Delta:
                 new_obj_index = len(new_obj)
                 if new_obj_index in fixed_indexes_per_path:
                     new_item = fixed_indexes_per_path.pop(new_obj_index)
-                    new_obj.append(new_item)
+                    # Copy so that each application owns its value instead of
+                    # sharing the one stored in the diff between results.
+                    new_obj.append(deepcopy(new_item))
                 elif there_are_old_items:
                     try:
                         new_item = next(old_item_gen)
@@ -838,7 +846,7 @@ class Delta:
                     # pop a random item from the fixed_indexes_per_path dictionary
                     self._raise_or_log(INDEXES_NOT_FOUND_WHEN_IGNORE_ORDER.format(fixed_indexes_per_path))
                     new_item = fixed_indexes_per_path.pop(next(iter(fixed_indexes_per_path)))
-                    new_obj.append(new_item)
+                    new_obj.append(deepcopy(new_item))
 
             if isinstance(obj, tuple):
                 new_obj = tuple(new_obj)
