@@ -473,7 +473,7 @@ class DeepHash(Base):
             skip = True
         elif self.exclude_glob_paths and any(gp.match(parent) for gp in self.exclude_glob_paths):
             skip = True
-        if (self.include_paths or self.include_glob_paths) and parent != 'root':
+        elif (self.include_paths or self.include_glob_paths) and parent != 'root':
             skip = True
             if self.include_paths:
                 if parent in self.include_paths:
@@ -485,7 +485,7 @@ class DeepHash(Base):
                             break
             if skip and self.include_glob_paths:
                 for gp in self.include_glob_paths:
-                    if gp.match_or_is_ancestor(parent):
+                    if gp.match_or_is_ancestor(parent, include_descendants=True):
                         skip = False
                         break
         elif self.exclude_regex_paths and any(
