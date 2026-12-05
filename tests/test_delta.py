@@ -8,7 +8,7 @@ import json
 import sys
 from decimal import Decimal
 from unittest import mock
-from deepdiff import Delta, DeepDiff
+from deepdiff import Delta, DeepDiff, extract
 from deepdiff.helper import np, number_to_string, TEXT_VIEW, DELTA_VIEW, CannotCompare, FlatDeltaRow, FlatDataAction, SetOrdered
 from deepdiff.path import GETATTR, GET
 from deepdiff.delta import (
@@ -27,6 +27,19 @@ from tests import PicklableClass, parameterize_cases, CustomClass, CustomClass2
 
 
 class TestBasicsOfDelta:
+
+    @pytest.mark.parametrize('key', [
+        (1, 2), (), ('a', 'b'), ('a', (1, 2)), ('a\\b', 1),
+        ('a\'b"c',), ('𝆺𝅥𝅯"', 'a\nb'), ('[x]',),
+    ])
+    def test_tuple_dictionary_keys(self, key):
+        before, after = {key: 1}, {key: 2}
+        diff = DeepDiff(before, after)
+        path = next(iter(diff['values_changed']))
+        assert extract(after, path) == 2
+        delta = Delta(diff, bidirectional=True, raise_errors=True)
+        assert before + delta == after
+        assert after - delta == before
 
     def test_from_null_delta_json(self):
         t1 = None
