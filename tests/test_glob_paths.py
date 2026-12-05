@@ -433,6 +433,34 @@ class TestDeepDiffIncludeGlob:
         # not at root[*]['name']
         assert 'dictionary_item_added' not in diff
 
+    def test_include_wildcard_matching_container_includes_children(self):
+        """A glob that matches a container selects the whole container (#685)."""
+        before = {'a': {'v': 1}}
+        after = {'a': {'v': 2}}
+
+        diff = DeepDiff(before, after, include_paths="root[*]")
+        changed = diff.get('values_changed', {})
+        assert "root['a']['v']" in changed
+        assert len(diff) == 1
+
+    def test_include_wildcard_matching_container_includes_deep_descendants(self):
+        before = {'a': {'b': {'c': 1}}, 'other': {'x': 1}}
+        after = {'a': {'b': {'c': 2}}, 'other': {'x': 2}}
+
+        diff = DeepDiff(before, after, include_paths="root['a'][*]")
+        changed = diff.get('values_changed', {})
+        assert "root['a']['b']['c']" in changed
+        assert "root['other']['x']" not in changed
+
+    def test_include_wildcard_matching_list_container_includes_children(self):
+        before = {'users': [{'name': 'alice', 'pw': 's1'}, {'name': 'bob', 'pw': 's2'}]}
+        after = {'users': [{'name': 'alice', 'pw': 'c1'}, {'name': 'bob', 'pw': 's2'}]}
+
+        diff = DeepDiff(before, after, include_paths="root['users'][*]")
+        changed = diff.get('values_changed', {})
+        assert "root['users'][0]['pw']" in changed
+        assert len(changed) == 1
+
     def test_include_double_wildcard_with_nested_list(self):
         t1 = {'data': [{'scores': [1, 2]}, {'scores': [3, 4]}]}
         t2 = {'data': [{'scores': [1, 2]}, {'scores': [3, 5]}]}
