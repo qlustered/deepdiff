@@ -656,6 +656,17 @@ class TestBasicsOfDelta:
 
         assert t2 == t1 + delta
 
+    @pytest.mark.parametrize('t1, t2', [
+        (((1,), 2), ((3,), 2)),
+        ({'a': (((1,),),)}, {'a': (((2,),),)}),
+        ({'a': ((1, 2),)}, {'a': ((1,),)}),
+        ({'a': ((1,),)}, {'a': ((1, 2),)}),
+        ({'a': (None, (1,))}, {'a': ('b', (2,))}),
+    ])
+    def test_nested_tuple_delta(self, t1, t2):
+        delta = Delta(DeepDiff(t1, t2), raise_errors=True)
+        assert t1 + delta == t2
+
     def test_tuple_iterable_opcodes_with_insert_delete_delta(self):
         t1 = tuple("A B C D H".split())
         t2 = tuple("B C D H Y Z".split())
