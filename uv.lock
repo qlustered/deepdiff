@@ -515,6 +515,11 @@ test = [
     { name = "python-dotenv" },
 ]
 
+[package.dev-dependencies]
+review = [
+    { name = "diffcage", marker = "sys_platform == 'linux'" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "bump-my-version", marker = "extra == 'dev'", specifier = "~=1.8.1" },
@@ -550,6 +555,9 @@ requires-dist = [
 ]
 provides-extras = ["coverage", "cli", "dev", "docs", "static", "test", "optimize"]
 
+[package.metadata.requires-dev]
+review = [{ name = "diffcage", marker = "sys_platform == 'linux'", specifier = "~=0.1.0" }]
+
 [[package]]
 name = "dependency-groups"
 version = "1.3.2"
@@ -560,6 +568,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b5/16/65e61d8e837e0d70a99a0d4dd76e2af53357c3a03ed1db8ad9b5786d7f25/dependency_groups-1.3.2.tar.gz", hash = "sha256:c81831f43828dbc3987ee247eb198241a0152b8e7ceab10977cc3808eb388ac7", size = 13309, upload-time = "2026-08-22T02:43:30.137Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a1/e4/da5f2f176050efcfb9222a76a3e81c41f69f775be8e563b76ca4292a134f/dependency_groups-1.3.2-py3-none-any.whl", hash = "sha256:8c337f7b92445823b0d0ea507f611390c58dcd2112be00aebcd738a2ca7a1c64", size = 9802, upload-time = "2026-08-22T02:43:28.853Z" },
+]
+
+[[package]]
+name = "diffcage"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/3f/016a2322934ed4708f80f0261f44a086deab7549a7d4dd1de629ce07c004/diffcage-0.1.0.tar.gz", hash = "sha256:9e6cff5fcd3e3e57c633845ba6e61cc2b855c11a47d88846762c556ceaf13647", size = 87682, upload-time = "2026-12-10T02:14:31.104Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0d/ee/0f0edb5198ddd71c1bf1b43745ecdcf6466ba4b991c509f55b5ec3dbe6ea/diffcage-0.1.0-py3-none-any.whl", hash = "sha256:539b0d1f586a1ae7496df6e2f52bbeaa613fa420ad79e4f3dc0344c58fa24c0b", size = 78156, upload-time = "2026-12-10T02:14:29.837Z" },
 ]
 
 [[package]]

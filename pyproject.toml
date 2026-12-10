@@ -89,6 +89,12 @@ Repository = "https://github.com/qlustered/deepdiff"
 Issues = "https://github.com/qlustered/deepdiff/issues"
 Qluster = "https://qluster.ai"
 
+# Maintainer tooling, not part of any extra: `uv pip install --group review`.
+[dependency-groups]
+review = [
+  "diffcage~=0.1.0; sys_platform == 'linux'",
+]
+
 [tool.coverage.run]
 branch = true
 source = ["."]
@@ -121,3 +127,20 @@ exclude = [
 
 [tool.pytest.ini_options]
 addopts = "--pdbcls=IPython.terminal.debugger:Pdb"
+
+# Settings for diffcage (https://github.com/qlustered/diffcage), which vets outside PRs by
+# running their code in a monitored sandbox. diffcage reads them only from the maintainer's
+# checkout or the PR's base commit, never from the PR. Unset keys are inferred (`diffcage config`).
+[tool.diffcage]
+base = "dev"
+python = "3.15"  # a system Python's libuuid connects to uuidd, which diffcage flags as network
+pytest_args = ["--benchmark-disable"]
+
+# Known-benign behaviour of DeepDiff's own test suite.
+[[tool.diffcage.allow]]
+exec = ["git", "rev-parse", "--git-dir"]
+reason = "pytest-benchmark records the commit it ran on"
+
+[[tool.diffcage.allow]]
+exec = ["hg", "path", "default"]
+reason = "pytest-benchmark records the Mercurial remote when there's no git"

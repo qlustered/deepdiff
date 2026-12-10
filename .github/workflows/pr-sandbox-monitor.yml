@@ -1,16 +1,19 @@
 name: PR sandbox monitor
 
-# Runs the PR's deepdiff/ and tests/ inside bubblewrap, under strace, with canary credentials
-# in a fake $HOME and a Python audit hook, and fails if the code reads credentials, tries the
-# network, spawns unexpected programs, writes outside its work dir, etc.
-# See scripts/pr_sandbox/README.md.
+# Runs the PR's code (the run_paths in [tool.diffcage] in pyproject.toml: deepdiff/, tests/ and
+# conftest.py) with diffcage (https://github.com/qlustered/diffcage): inside bubblewrap, under
+# strace, with fake credentials in a fake $HOME and a Python audit hook. Fails if the code reads
+# credentials, tries the network, starts unexpected programs, writes outside its work dir, etc.
+# It fails on findings, not on test failures (--monitor-only): main.yaml covers those.
 #
-# The sandbox tooling, lockfile and pytest config come from the BASE commit. The PR's code
-# is checked out separately and only ever executed inside the sandbox.
+# diffcage is installed from a pinned commit, and the settings, lockfile and pytest config
+# come from the BASE commit. The PR's code is checked out separately and only ever executed
+# inside the sandbox. To update diffcage, review its changes and pin DIFFCAGE_REF to the new
+# full commit SHA.
 #
 # Caveat: on `pull_request`, GitHub runs this workflow file as the PR modified it, so a PR
-# could disable this check. The pr-risk-label workflow (tamper-proof) labels any PR that
-# touches .github/ or scripts/, so look for 'risk: ci' / 'risk: sandbox-tooling'.
+# could switch this check off. The pr-risk-label workflow (which a PR can't change) labels
+# any PR that touches .github/, so look for 'risk: ci'.
 on:
   pull_request:
     branches: [master, dev]
@@ -22,12 +25,16 @@ concurrency:
   group: pr-sandbox-monitor-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  DIFFCAGE_REF: 12197936482e16dfb7c2cdf17f475e85a4fca6fc # diffcage master, 2026-12-09
+
 jobs:
   monitor:
+    name: Run the PR in the sandbox
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out sandbox tooling from the base commit (trusted)
+      - name: Check out the base commit (trusted settings, lockfile and pytest config)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -44,31 +51,24 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
-      - name: Install bubblewrap and strace
+      - name: Install bubblewrap, strace and diffcage
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap strace
           # Ubuntu 24.04+ restricts unprivileged user namespaces via AppArmor; bwrap needs them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          [[ $DIFFCAGE_REF =~ ^[0-9a-f]{40}$ ]] ||
+            { echo "::error::Set DIFFCAGE_REF to a full diffcage commit SHA"; exit 1; }
+          uv tool install "git+https://github.com/qlustered/diffcage@$DIFFCAGE_REF"
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
 
-      - name: Run the PR's tests in the sandbox
-        run: |
-          tooling=trusted/scripts/pr_sandbox
-          if [ ! -x "$tooling/run-sandboxed.sh" ]; then
-            # Bootstrap only: the base commit predates this tooling (i.e. the PR that adds it).
-            # Fall back to the PR's own copy, which means this run's verdict can't be trusted.
-            msg="Base commit has no scripts/pr_sandbox; used the PR's own copy, so this verdict is NOT trustworthy."
-            echo "::warning::$msg"
-            echo "> **Warning:** $msg" >> "$GITHUB_STEP_SUMMARY"
-            tooling=untrusted/scripts/pr_sandbox
-          fi
-          "$tooling/run-sandboxed.sh" \
-            --monitor-only --python 3.15 --out "$RUNNER_TEMP/pr-sandbox" untrusted
+      - name: Run the PR's code in the sandbox
+        run: diffcage -C trusted run untrusted --monitor-only --out "$RUNNER_TEMP/diffcage"
 
       - name: Publish report
         if: always()
         run: |
-          report="$RUNNER_TEMP/pr-sandbox/report"
+          report="$RUNNER_TEMP/diffcage/report"
           if [ -f "$report/report.md" ]; then cat "$report/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
           gzip -f "$report/strace.log" 2>/dev/null || true
 
@@ -76,9 +76,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pr-sandbox-report
+          name: diffcage-report
           path: |
-            ${{ runner.temp }}/pr-sandbox/report/
-            ${{ runner.temp }}/pr-sandbox/audit/
+            ${{ runner.temp }}/diffcage/report/
+            ${{ runner.temp }}/diffcage/audit/
           retention-days: 14
           if-no-files-found: ignore
