@@ -124,18 +124,13 @@ addopts = "--pdbcls=IPython.terminal.debugger:Pdb"
 
 # Settings for diffcage (https://github.com/qlustered/diffcage), which vets outside PRs by
 # running their code in a monitored sandbox. diffcage reads them only from the maintainer's
-# checkout or the PR's base commit, never from the PR.
+# checkout or the PR's base commit, never from the PR. Unset keys are inferred (`diffcage config`).
 [tool.diffcage]
-repo = "qlustered/deepdiff"
 base = "dev"
-run_paths = ["deepdiff", "tests", "conftest.py"]
+python = "3.15"  # a system Python's libuuid connects to uuidd, which diffcage flags as network
 pytest_args = ["--benchmark-disable"]
-extras = ["cli", "dev", "static", "test", "coverage"]
-python = "3.15"
-extra_risky = ["scripts/**"]
 
-# Known-benign behaviour of DeepDiff's own test suite. Each entry can only quieten an
-# unexpected program, read or write; credential, persistence and network findings stay.
+# Known-benign behaviour of DeepDiff's own test suite.
 [[tool.diffcage.allow]]
 exec = ["git", "rev-parse", "--git-dir"]
 reason = "pytest-benchmark records the commit it ran on"
@@ -143,43 +138,3 @@ reason = "pytest-benchmark records the commit it ran on"
 [[tool.diffcage.allow]]
 exec = ["hg", "path", "default"]
 reason = "pytest-benchmark records the Mercurial remote when there's no git"
-
-[[tool.diffcage.allow]]
-read = "/proc/meminfo"
-reason = "numpy and polars size their allocators"
-
-[[tool.diffcage.allow]]
-read = "/proc/stat"
-reason = "polars counts CPUs"
-
-[[tool.diffcage.allow]]
-read = "/proc/cpuinfo"
-reason = "numpy detects CPU features"
-
-[[tool.diffcage.allow]]
-read = "/proc/sys/vm/overcommit_memory"
-reason = "jemalloc (polars) checks the overcommit policy"
-
-[[tool.diffcage.allow]]
-read = "/etc/_rjem_malloc.conf"
-reason = "jemalloc (polars) looks for its config"
-
-[[tool.diffcage.allow]]
-read = "/etc/malloc.conf"
-reason = "jemalloc looks for its config"
-
-[[tool.diffcage.allow]]
-read = "/etc/gitconfig"
-reason = "pytest-benchmark's git rev-parse reads the system git config"
-
-[[tool.diffcage.allow]]
-read = "/etc/mercurial"
-reason = "pytest-benchmark's hg call reads the system Mercurial config"
-
-[[tool.diffcage.allow]]
-read = "/.git"
-reason = "git rev-parse walks up from /work looking for a repo"
-
-[[tool.diffcage.allow]]
-read = "/.hg"
-reason = "hg walks up from /work looking for a repo"

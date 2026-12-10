@@ -116,8 +116,3 @@
           - 'stylelint.config.*'
           - '.markdownlint*'
           - '.golangci.y*ml'
-
-'risk: project':
-  - changed-files:
-      - any-glob-to-any-file:
-          - 'scripts/**'
