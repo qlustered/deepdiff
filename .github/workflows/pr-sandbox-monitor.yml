@@ -6,10 +6,10 @@ name: PR sandbox monitor
 # credentials, tries the network, starts unexpected programs, writes outside its work dir, etc.
 # It fails on findings, not on test failures (--monitor-only): main.yaml covers those.
 #
-# diffcage is installed from a pinned commit, and the settings, lockfile and pytest config
-# come from the BASE commit. The PR's code is checked out separately and only ever executed
-# inside the sandbox. To update diffcage, review its changes and pin DIFFCAGE_REF to the new
-# full commit SHA.
+# diffcage, the settings, lockfile and pytest config all come from the BASE commit: diffcage is
+# installed from PyPI at the version and sha256 hashes in the base's uv.lock (the `review`
+# dependency group), so Dependabot updates it along with everything else. The PR's code is
+# checked out separately and only ever executed inside the sandbox.
 #
 # Caveat: on `pull_request`, GitHub runs this workflow file as the PR modified it, so a PR
 # could switch this check off. The pr-risk-label workflow (which a PR can't change) labels
@@ -24,9 +24,6 @@ permissions:
 concurrency:
   group: pr-sandbox-monitor-${{ github.event.pull_request.number }}
   cancel-in-progress: true
-
-env:
-  DIFFCAGE_REF: 12197936482e16dfb7c2cdf17f475e85a4fca6fc # diffcage master, 2026-12-09
 
 jobs:
   monitor:
@@ -51,16 +48,21 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
-      - name: Install bubblewrap, strace and diffcage
+      - name: Install bubblewrap and strace
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap strace
           # Ubuntu 24.04+ restricts unprivileged user namespaces via AppArmor; bwrap needs them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          [[ $DIFFCAGE_REF =~ ^[0-9a-f]{40}$ ]] ||
-            { echo "::error::Set DIFFCAGE_REF to a full diffcage commit SHA"; exit 1; }
-          uv tool install "git+https://github.com/qlustered/diffcage@$DIFFCAGE_REF"
-          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+
+      - name: Install diffcage (hash-checked, from the base commit's uv.lock)
+        working-directory: trusted
+        run: |
+          uv export --frozen --only-group review --no-emit-project -o "$RUNNER_TEMP/diffcage-req.txt"
+          uv venv "$RUNNER_TEMP/diffcage-venv"
+          uv pip install --python "$RUNNER_TEMP/diffcage-venv/bin/python" --require-hashes \
+            -r "$RUNNER_TEMP/diffcage-req.txt"
+          echo "$RUNNER_TEMP/diffcage-venv/bin" >> "$GITHUB_PATH"
 
       - name: Run the PR's code in the sandbox
         run: diffcage -C trusted run untrusted --monitor-only --out "$RUNNER_TEMP/diffcage"
