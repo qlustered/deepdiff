@@ -13,7 +13,7 @@ from pickle import UnpicklingError
 from decimal import Decimal
 from collections import Counter
 from pydantic import BaseModel, IPvAnyAddress
-from deepdiff import DeepDiff
+from deepdiff import DeepDiff, Delta
 from deepdiff.helper import pypy3, py_current_version, np_ndarray, Opcode, SetOrdered
 from deepdiff.serialization import (
     pickle_load, pickle_dump, ForbiddenModule, ModuleNotFoundError,
@@ -273,6 +273,39 @@ class TestPicklingSecurity:
         )
         result = pickle_load(payload)
         assert result == {'_': bytes(100)}
+
+    def test_restricted_unpickler_returns_the_real_bytes_type(self):
+        """The size check wrapper must not leak into loaded objects that reference the type itself."""
+        obj = {'type': bytes, 'types': [bytes, (bytes, str)], 'set': {bytes}, bytes: 'key'}
+        result = pickle_load(pickle_dump(obj))
+        assert result == obj
+        assert result['type'] is bytes
+        assert result['types'][0] is bytes
+        assert result['types'][1][0] is bytes
+        assert next(iter(result['set'])) is bytes
+        assert result[bytes] == 'key'
+
+    def test_restricted_unpickler_still_checks_bytes_size_when_type_is_also_referenced(self):
+        payload = (
+            b"(dp0\n"
+            b"S'type'\n"
+            b"cbuiltins\nbytes\n"
+            b"sS'_'\n"
+            b"cbuiltins\nbytes\n"
+            b"(I10000000000\n"
+            b"tR"
+            b"s."
+        )
+        with pytest.raises(UnpicklingError):
+            pickle_load(payload)
+
+    def test_delta_with_bytes_type_change_survives_two_pickle_round_trips(self):
+        t1, t2 = {'a': 'x'}, {'a': b'x'}
+        delta = Delta(Delta(DeepDiff(t1, t2)).dumps())
+        assert delta.diff['type_changes']["root['a']"]['new_type'] is bytes
+        assert delta.to_flat_rows()[0].type is bytes
+        delta_again = Delta(delta.dumps())
+        assert t1 + delta_again == t2
 
 
 class TestPickling:
