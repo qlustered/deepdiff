@@ -89,6 +89,12 @@ Repository = "https://github.com/qlustered/deepdiff"
 Issues = "https://github.com/qlustered/deepdiff/issues"
 Qluster = "https://qluster.ai"
 
+# Maintainer tooling, not part of any extra: `uv pip install --group review`.
+[dependency-groups]
+review = [
+  "diffcage~=0.1.0; sys_platform == 'linux'",
+]
+
 [tool.coverage.run]
 branch = true
 source = ["."]
