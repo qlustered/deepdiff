@@ -459,9 +459,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         :local_tree: None
         """
 
-        if not self._skip_this(change_level):
-            if self._skip_report_for_include_glob(change_level):
-                return
+        if not self._skip_report(change_level):
             change_level.report_type = report_type
             tree = self.tree if local_tree is None else local_tree
             tree[report_type].add(change_level)
@@ -480,12 +478,20 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         :rtype: None
         """
 
-        if not self._skip_this(level):
-            if self._skip_report_for_include_glob(level):
-                return
+        if not self._skip_report(level):
             level.report_type = report_type
             level.additional[CUSTOM_FIELD] = extra_info
             self.tree[report_type].add(level)
+
+    def _skip_report(self, level):
+        """Whether a change at this level must be left out of the result.
+
+        This is stricter than the traversal check in _diff: an ancestor that
+        an include callback (or an include glob) rejects is still walked
+        into, because a descendant may be included, but a change reported
+        at the rejected level itself is dropped here.
+        """
+        return self._skip_this(level) or self._skip_report_for_include_glob(level)
 
     def _skip_report_for_include_glob(self, level):
         """When include_glob_paths is set, _skip_this allows ancestors through for traversal.
@@ -593,9 +599,16 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             local_tree=local_tree,
         )
 
-    def _skip_this(self, level: Any) -> bool:
+    def _skip_this(self, level: Any, for_traversal: bool=False) -> bool:
         """
         Check whether this comparison should be skipped because one of the objects to compare meets exclusion criteria.
+
+        With for_traversal, the include callbacks are not applied: we cannot
+        know whether a descendant is included without walking into an
+        ancestor the callback rejects (for example a callback matching
+        "cc" in the path and root['sdf']['include_cc']). The callback is
+        still applied when a change is reported, see _skip_report, so
+        rejected levels never reach the result. Exclusions prune either way.
         :rtype: bool
         """
         level_path = level.path()
@@ -632,11 +645,11 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 (self.exclude_obj_callback_strict(level.t1, level_path) and
                  self.exclude_obj_callback_strict(level.t2, level_path)):
             skip = True
-        elif self.include_obj_callback and level_path != 'root':
+        elif self.include_obj_callback and not for_traversal and level_path != 'root':
             skip = True
             if (self.include_obj_callback(level.t1, level_path) or self.include_obj_callback(level.t2, level_path)):
                 skip = False
-        elif self.include_obj_callback_strict and level_path != 'root':
+        elif self.include_obj_callback_strict and not for_traversal and level_path != 'root':
             skip = True
             if (self.include_obj_callback_strict(level.t1, level_path) and
                     self.include_obj_callback_strict(level.t2, level_path)):
@@ -777,7 +790,12 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 t_keys_union_len = len(t_keys_union)
             else:
                 t_keys_union_len = len(t2_keys | t1_keys)
-            if t_keys_union_len > 1 and len(t_keys_intersect) / t_keys_union_len < self.threshold_to_diff_deeper:
+            if t_keys_union_len > 1 and len(t_keys_intersect) / t_keys_union_len < self.threshold_to_diff_deeper \
+                    and not self._skip_report(level):
+                # Only collapse into a single values_changed when that change
+                # would actually be reported. If this level is filtered out
+                # (say an include callback rejects it), keep diffing deeper
+                # so included descendants are not lost with it.
                 self._report_result('values_changed', level, local_tree=local_tree)
                 return
 
@@ -2195,7 +2213,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         if level.t1 is level.t2:
             return
 
-        if self._skip_this(level):
+        if self._skip_this(level, for_traversal=True):
             return
 
         report_type_change = True
