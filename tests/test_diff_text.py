@@ -131,7 +131,10 @@ class TestDeepDiffText:
             }
         } == ddiff
         assert DeepDiff(deepcopy(t1), t2) == ddiff
-        assert DeepDiff(t1, t2, max_diffs=12).get_stats()['MAX DIFF LIMIT REACHED'] is True
+        # This budget is exhausted while comparing a shared item in the positional pass.
+        limited = DeepDiff(t1, t2, max_diffs=11)
+        assert limited.get_stats()['MAX DIFF LIMIT REACHED'] is True
+        assert limited == {'values_changed': {'root[2]': {'new_value': -1, 'old_value': 2}}}
 
         operator = SharedItemOperator()
         assert 'shared_items_seen' in DeepDiff(t1, t2, custom_operators=[operator])
