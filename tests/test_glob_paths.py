@@ -372,6 +372,29 @@ class TestDeepDiffExcludeGlob:
 
 class TestDeepDiffIncludeGlob:
 
+    @pytest.mark.parametrize("path", ["root[*]", "root['a']"])
+    def test_include_container_children(self, path):
+        t1 = {'a': {'v': 1}}
+        t2 = {'a': {'v': 2}}
+        assert DeepDiff(t1, t2, include_paths=path) == {
+            'values_changed': {"root['a']['v']": {'old_value': 1, 'new_value': 2}},
+        }
+
+    @pytest.mark.parametrize("path", ["root[*]['keep']", "root[**]['keep']"])
+    def test_include_matched_subtree(self, path):
+        t1 = [{'keep': {'items': [1]}, 'other': {'items': [3]}}]
+        t2 = [{'keep': {'items': [2]}, 'other': {'items': [4]}}]
+        assert DeepDiff(t1, t2, include_paths=path) == {
+            'values_changed': {"root[0]['keep']['items'][0]": {'old_value': 1, 'new_value': 2}},
+        }
+
+    def test_include_wildcard_container_with_ignore_order(self):
+        t1 = {'a': {'keep': [1, 2], 'other': [3]}}
+        t2 = {'a': {'keep': [2, 1, 4], 'other': [3, 5]}}
+        assert DeepDiff(t1, t2, include_paths="root[*]['keep']", ignore_order=True) == {
+            'iterable_item_added': {"root['a']['keep'][2]": 4},
+        }
+
     def test_include_single_wildcard(self):
         t1 = {'users': {'alice': {'name': 'Alice', 'pw': 's1'}, 'bob': {'name': 'Bob', 'pw': 's2'}}}
         t2 = {'users': {'alice': {'name': 'Alice2', 'pw': 'c1'}, 'bob': {'name': 'Bobby', 'pw': 'c2'}}}
@@ -524,6 +547,15 @@ class TestDeepSearchGlob:
 
 
 class TestDeepHashGlob:
+
+    def test_glob_include_with_excluded_child(self):
+        t1 = {'a': {'keep': 1, 'skip': 2}}
+        t2 = {'a': {'keep': 1, 'skip': 3}}
+        paths = {'include_paths': 'root[*]', 'exclude_paths': "root[*]['skip']"}
+        original_hash = DeepHash(t1, **paths)[t1]
+        assert DeepHash(t2, **paths)[t2] == original_hash
+        t2['a']['keep'] = 4
+        assert DeepHash(t2, **paths)[t2] != original_hash
 
     def test_exclude_exact_makes_hash_equal(self):
         t1 = {'name': 'app', 'secret': 'abc'}
