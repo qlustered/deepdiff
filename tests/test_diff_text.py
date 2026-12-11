@@ -4,6 +4,7 @@ import pytest
 import logging
 import re
 import uuid
+from copy import deepcopy
 from enum import Enum
 from dataclasses import dataclass
 from typing import List
@@ -103,6 +104,41 @@ class TestDeepDiffText:
                 }
             }
         } == ddiff
+
+    def test_sparse_ordered_list_diff_keeps_accuracy_with_shared_unchanged_items(self):
+        class SharedItemOperator:
+            def __init__(self):
+                self.seen = []
+
+            def match(self, level):
+                self.seen.append(level.path())
+                return level.path() == 'root[0]'
+
+            def give_up_diffing(self, level, diff_instance):
+                diff_instance.custom_report_result('shared_items_seen', level, {'seen': True})
+                return True
+
+        t1 = list(range(20))
+        t2 = t1.copy()
+        t2[2] = -1
+        t2[19] = -2
+
+        ddiff = DeepDiff(t1, t2)
+        assert {
+            'values_changed': {
+                'root[2]': {'new_value': -1, 'old_value': 2},
+                'root[19]': {'new_value': -2, 'old_value': 19},
+            }
+        } == ddiff
+        assert DeepDiff(deepcopy(t1), t2) == ddiff
+        # This budget is exhausted while comparing a shared item in the positional pass.
+        limited = DeepDiff(t1, t2, max_diffs=11)
+        assert limited.get_stats()['MAX DIFF LIMIT REACHED'] is True
+        assert limited == {'values_changed': {'root[2]': {'new_value': -1, 'old_value': 2}}}
+
+        operator = SharedItemOperator()
+        assert 'shared_items_seen' in DeepDiff(t1, t2, custom_operators=[operator])
+        assert 'root[0]' in operator.seen
 
     def test_item_type_change_in_list_ignored_when_requested(self):
         t1 = [2]
