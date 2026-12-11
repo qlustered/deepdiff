@@ -5,6 +5,8 @@ Changelog
 
 DeepDiff Changelog
 
+- v9-3-0
+   - Fixed ``include_paths`` glob patterns pruning the children of a matched container, so ``DeepDiff(before, after, include_paths="root[*]")`` now reports the changes below each match the way an exact include path already did (#685) thanks to `suryakant-source <https://github.com/suryakant-source>`__
 - v9-2-0
    - Added ``iterable_match_keys`` to match list items by key per path, e.g. ``{"root['orders']": "order_id", "root['orders'][*]['lines']": ("sku", "warehouse")}``. Inserted, removed and reordered records are reported per record at real list indexes, and ``Delta`` round-trips (#664)
    - Support for Python 3.15
