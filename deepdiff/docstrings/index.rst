@@ -4,7 +4,7 @@
    contain the root `toctree` directive.
 
 
-DeepDiff 9.2.1 documentation!
+DeepDiff 9.3.0 documentation!
 =============================
 
 .. admonition:: DeepDiff is part of Qluster

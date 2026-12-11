@@ -1,6 +1,6 @@
 """This module offers the DeepDiff, DeepSearch, grep, Delta and DeepHash classes."""
 # flake8: noqa
-__version__ = '9.2.1'
+__version__ = '9.3.0'
 import logging
 
 if __name__ == '__main__':
