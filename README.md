@@ -25,19 +25,10 @@ Tested on Python 3.11+ and PyPy3.
 
 Please check the [ChangeLog](CHANGELOG.md) file for the detailed information.
 
-DeepDiff 9-2-0
-- Added `iterable_match_keys` to match list items by key per path, e.g. `{"root['orders']": "order_id", "root['orders'][*]['lines']": ("sku", "warehouse")}`. Inserted, removed and reordered records are reported per record at real list indexes, and `Delta` round-trips (#664)
-- Support for Python 3.15
-- Dropping support for Python 3.10, which reached end-of-life in October 2026
-- Fixed `iterable_compare_func` dropping an added item whose content equals an item that was already matched, e.g. `[{"id": 1}]` vs `[{"id": 1}, {"id": 1}]` returned `{}` (#665)
-- Fixed missing type changes between equal-comparing items inside ordered iterables, e.g. `DeepDiff([2], [2.0])` now reports the `int` → `float` change like `DeepDiff(2, 2.0)` already does (#605) thanks to @Sanjays2402
-- Fixed `truncate_datetime` crashing on non-truncatable types: it now applies only to `datetime.datetime` and `datetime.time` objects, so `datetime.date`, `timedelta` and `np.datetime64` values are compared exactly instead of raising `AttributeError` thanks to @SAY-5 and @Sanjays2402
-- Fixed `number_to_string` producing an invalid string such as `1.0+-1.0j` for complex numbers with a negative imaginary part, which crashed e.g. `DeepHash(1-1j, significant_digits=3)` (#551) thanks to @koriyoshi2041 and @Sanjays2402
-- Fixed Delta JSON round-trip crashing with `TypeError` when orjson is not installed, for list diffs that use iterable opcodes thanks to @chuenchen309
-- Fixed `_dict_from_slots` dropping a parent-declared mangled `__slots__` attribute for a subclass instance (#506) thanks to @uttam12331
-- The `deep` command now exits with an actionable message (`pip install "deepdiff[cli]"`) instead of a `ModuleNotFoundError` traceback when the `cli` extra is not installed (#594) thanks to @uttam12331
-- Fixed typos in docstrings and comments thanks to @Labib-Bin-Salam
-- Updated dependencies, and switched release tooling from bump2version to bump-my-version
+DeepDiff 9-3-0
+- Dropped the `cachebox` dependency. The distance cache (used when `cache_size > 0`) is now a thread-safe LRU on the standard library's `OrderedDict`, so `orderly-set` is the only core dependency and installing DeepDiff no longer pulls in a compiled Rust package (#681)
+- Sped up DeepDiff by copying `DiffLevel` objects without `copy.copy`: up to 21% faster in the CPython benchmarks in #684, with identical results, thanks to @g4lb
+- Updated dependencies, and moved the PR sandbox checks to [diffcage](https://github.com/qlustered/diffcage)
 
 ## Installation
 
