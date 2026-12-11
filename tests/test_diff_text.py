@@ -1795,6 +1795,87 @@ class TestDeepDiffText:
         assert {"root['x']"} == ddiff.affected_paths
         assert {"x"} == ddiff.affected_root_keys
 
+    def test_include_obj_callback_nested_dict(self):
+        # #519: the ancestor root['sdf'] is rejected by the callback, but
+        # the included leaf under it must still be found.
+        def include_obj_callback(obj, path):
+            return "cc" in path
+
+        t1 = {"x_cc": 120, "y_cc": "4b", "z_cc": "c", "sdf": {"include_cc": "a", "asdf": "!@#"}}
+        t2 = {"x_cc": 10, "y_cc": "b", "z_cc": "c22", "sdf": {"include_cc": "b12", "asdf": "!@#22"}}
+        ddiff = DeepDiff(t1, t2, include_obj_callback=include_obj_callback)
+        result = {'values_changed': {
+            "root['x_cc']": {'new_value': 10, 'old_value': 120},
+            "root['y_cc']": {'new_value': 'b', 'old_value': '4b'},
+            "root['z_cc']": {'new_value': 'c22', 'old_value': 'c'},
+            "root['sdf']['include_cc']": {'new_value': 'b12', 'old_value': 'a'},
+        }}
+        assert result == ddiff
+        assert "root['sdf']['include_cc']" in ddiff.affected_paths
+
+    def test_include_obj_callback_nested_in_list(self):
+        def include_obj_callback(obj, path):
+            return "cc" in path
+
+        t1 = {'a': [{'x_cc': 1, 'n': 1}, {'n': 1}]}
+        t2 = {'a': [{'x_cc': 2, 'n': 9}, {'n': 9}]}
+        result = {'values_changed': {"root['a'][0]['x_cc']": {'new_value': 2, 'old_value': 1}}}
+        assert result == DeepDiff(t1, t2, include_obj_callback=include_obj_callback)
+        assert result == DeepDiff(
+            {'a': [{'x_cc': 1, 'n': 1}]}, {'a': [{'x_cc': 2, 'n': 1}]},
+            include_obj_callback=include_obj_callback, ignore_order=True)
+
+    def test_include_obj_callback_strict_nested(self):
+        # Both sides must pass for the leaf, and a rejected ancestor does
+        # not hide it. 'y' only passes on one side, so it stays out.
+        def include_obj_callback_strict(obj, path):
+            return isinstance(obj, int) and obj > 10
+
+        t1 = {'a': {'x': 11, 'y': 5}}
+        t2 = {'a': {'x': 12, 'y': 12}}
+        ddiff = DeepDiff(t1, t2, include_obj_callback_strict=include_obj_callback_strict)
+        assert {'values_changed': {"root['a']['x']": {'new_value': 12, 'old_value': 11}}} == ddiff
+
+    def test_include_obj_callback_nested_added_and_removed(self):
+        def include_obj_callback(obj, path):
+            return "cc" in path
+
+        t1 = {'a': {'keep': 1, 'old_cc': 1, 'old': 1}}
+        t2 = {'a': {'keep': 1, 'new_cc': 2, 'new': 2}}
+        result = {
+            'dictionary_item_added': ["root['a']['new_cc']"],
+            'dictionary_item_removed': ["root['a']['old_cc']"],
+        }
+        assert result == DeepDiff(t1, t2, include_obj_callback=include_obj_callback)
+
+    def test_include_obj_callback_nested_below_threshold(self):
+        # The nested dicts share no keys, so threshold_to_diff_deeper would
+        # normally collapse them into one values_changed at root['a']. That
+        # level is rejected by the callback, so diffing must continue.
+        def include_obj_callback(obj, path):
+            return "cc" in path
+
+        t1 = {'a': {'k1': 1, 'k2': 2, 'k3': 3, 'old_cc': 1}}
+        t2 = {'a': {'k4': 4, 'k5': 5, 'k6': 6, 'new_cc': 2}}
+        result = {
+            'dictionary_item_added': ["root['a']['new_cc']"],
+            'dictionary_item_removed': ["root['a']['old_cc']"],
+        }
+        assert result == DeepDiff(t1, t2, include_obj_callback=include_obj_callback)
+
+    def test_include_obj_callback_rejected_level_is_not_reported(self):
+        # Walking into a rejected ancestor must not report the ancestor
+        # itself, and exclusions still prune their whole subtree.
+        def include_obj_callback(obj, path):
+            return "cc" in path
+
+        assert {} == DeepDiff({'a': {'x_cc': 1}}, {'a': 'text'}, include_obj_callback=include_obj_callback)
+        t1 = {'a': {'x_cc': 1}, 'b': {'y_cc': 1}}
+        t2 = {'a': {'x_cc': 2}, 'b': {'y_cc': 2}}
+        result = {'values_changed': {"root['b']['y_cc']": {'new_value': 2, 'old_value': 1}}}
+        assert result == DeepDiff(
+            t1, t2, include_obj_callback=include_obj_callback, exclude_paths=["root['a']"])
+
     def test_skip_exclude_obj_callback(self):
         def exclude_obj_callback(obj, path):
             return True if "skip" in path or isinstance(obj, int) else False
