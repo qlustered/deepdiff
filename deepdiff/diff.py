@@ -1130,6 +1130,15 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 item_id = id(x)
                 if parents_ids and item_id in parents_ids:
                     continue
+
+                # Positionally paired identical objects: _diff would only count this
+                # comparison and return on its `t1 is t2` check, so skip building the
+                # child level. Custom operators still need to see every pair.
+                if x is y and i == j and not custom_pairing and not self.custom_operators:
+                    if self._count_diff() is StopIteration:
+                        return
+                    continue
+
                 parents_ids_added = add_to_frozen_set(parents_ids, item_id)
 
                 # Go one level deeper
