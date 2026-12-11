@@ -776,6 +776,77 @@ class TestIgnoreOrder:
         diff2 = DeepDiff(t1, t2, ignore_order=True, cache_size=5000, cutoff_intersection_for_pairs=1)
         assert expected == diff2
 
+    def test_ignore_order_cyclic_custom_objects(self):
+        """Regression test for issue #400: parent/child cyclic custom objects with ignore_order=True."""
+        class Node:
+            def __init__(self, name, val):
+                self.name = name
+                self.val = val
+                self.children = []
+                self.parent = None
+
+            def add_child(self, child):
+                child.parent = self
+                self.children.append(child)
+
+        def make_tree(changed=False, reverse_children=False):
+            root = Node('root', 0)
+            indices = list(range(5))
+            if reverse_children:
+                indices.reverse()
+            for i in indices:
+                child = Node(f'c{i}', i)
+                root.add_child(child)
+                grandchild = Node(f'gc{i}', 999 if (changed and i == 4) else i * 10)
+                child.add_child(grandchild)
+                great_grandchild = Node(f'ggc{i}', 888 if (changed and i == 4) else i * 100)
+                grandchild.add_child(great_grandchild)
+            return root
+
+        expected = {
+            'values_changed': {
+                'root.children[4].children[0].val': {'old_value': 40, 'new_value': 999},
+                'root.children[4].children[0].children[0].val': {'old_value': 400, 'new_value': 888},
+            }
+        }
+        t1 = make_tree(changed=False)
+        t2 = make_tree(changed=True)
+        assert DeepDiff(t1, t2, ignore_order=True) == expected
+        assert DeepDiff(t1, t2, ignore_order=True, cache_size=5000) == expected
+        assert DeepDiff(t1, t2, ignore_order=True, report_repetition=True) == expected
+
+        t2_reordered = make_tree(changed=True, reverse_children=True)
+        assert DeepDiff(t1, t2_reordered, ignore_order=True) == expected
+
+    def test_ignore_order_nested_cyclic_list(self):
+        t1 = [1, 2, [3]]
+        t1[2].append(t1)
+        t2 = [1, 2, [4]]
+        t2[2].append(t2)
+
+        diff = DeepDiff(t1, t2, ignore_order=True, cutoff_intersection_for_pairs=1)
+        assert diff == {
+            'values_changed': {
+                'root[2]': {'old_value': t1[2], 'new_value': t2[2]},
+            }
+        }
+
+    def test_ignore_order_cyclic_dicts_reordered(self):
+        d1 = {'name': 'root', 'children': []}
+        d1['children'].append({'name': 'a', 'val': 1, 'parent': d1})
+        d1['children'].append({'name': 'b', 'val': 2, 'parent': d1})
+
+        d2 = {'name': 'root', 'children': []}
+        d2['children'].append({'name': 'b', 'val': 20, 'parent': d2})
+        d2['children'].append({'name': 'a', 'val': 1, 'parent': d2})
+
+        diff = DeepDiff(d1, d2, ignore_order=True, cutoff_intersection_for_pairs=1)
+        assert diff == {
+            'values_changed': {
+                "root['children'][1]['val']": {'old_value': 2, 'new_value': 20},
+            }
+        }
+
     def test_ignore_order_with_sha256_hash(self):
         t1 = [
             [1, 2, 3, 9], [9, 8, 5, 9]
