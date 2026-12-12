@@ -616,7 +616,11 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                             break
             if skip and self.include_glob_paths:
                 for gp in self.include_glob_paths:
-                    if gp.match_or_is_ancestor(level_path):
+                    # Ancestors are let through so traversal can reach a match.
+                    # Descendants are included because a glob that matches a
+                    # container includes everything under it, just like an exact
+                    # include path does (#685).
+                    if gp.match_or_is_ancestor(level_path) or gp.match_or_is_descendant(level_path):
                         skip = False
                         break
         elif self.exclude_regex_paths and any(
@@ -672,7 +676,10 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 up = up.up
         if self.include_glob_paths:
             for gp in self.include_glob_paths:
-                if gp.match_or_is_ancestor(key_path):
+                # Same rule as the exact include_paths above: a glob that
+                # matches this key, could lead to a match below it, or matched
+                # a container above it includes the key (#685).
+                if gp.match_or_is_ancestor(key_path) or gp.match_or_is_descendant(key_path):
                     return False
         return True
 

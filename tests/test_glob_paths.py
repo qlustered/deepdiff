@@ -760,3 +760,47 @@ class TestGlobMatcherPerformance:
         assert counts['ms'] + counts['cmd'] < 5000, (
             f"call count regressed: ms={counts['ms']}, cmd={counts['cmd']}"
         )
+
+
+class TestIncludeGlobContainerChildren:
+    """A glob that matches a container must include what is below it (#685).
+
+    The include_paths documentation says all the children of an included path
+    are included too. That held for exact paths but not for globs: the glob
+    checks let ancestors through for traversal and then pruned the descendants
+    of the matched container, so nothing below it was ever compared.
+    """
+
+    def test_glob_matching_container_includes_its_children(self):
+        before = {"a": {"v": 1}}
+        after = {"a": {"v": 2}}
+        diff = DeepDiff(before, after, include_paths="root[*]")
+        assert diff == {"values_changed": {"root['a']['v']": {'new_value': 2, 'old_value': 1}}}
+
+    def test_glob_matching_container_includes_grandchildren(self):
+        before = {"a": {"b": {"v": 1}}}
+        after = {"a": {"b": {"v": 2}}}
+        diff = DeepDiff(before, after, include_paths="root[*]")
+        assert diff == {"values_changed": {"root['a']['b']['v']": {'new_value': 2, 'old_value': 1}}}
+
+    def test_glob_container_matches_exact_path_equivalent(self):
+        before = {"a": {"v": 1}}
+        after = {"a": {"v": 2}}
+        glob_diff = DeepDiff(before, after, include_paths="root[*]")
+        exact_diff = DeepDiff(before, after, include_paths="root['a']")
+        assert glob_diff == exact_diff
+
+    def test_glob_container_children_across_several_matches(self):
+        before = {"users": {"alice": {"name": "Alice", "age": 30},
+                            "bob": {"name": "Bob", "age": 40}}}
+        after = {"users": {"alice": {"name": "Alice", "age": 31},
+                           "bob": {"name": "Bob", "age": 41}}}
+        diff = DeepDiff(before, after, include_paths="root['users'][*]")
+        assert set(diff['values_changed']) == {"root['users']['alice']['age']",
+                                               "root['users']['bob']['age']"}
+
+    def test_glob_container_still_leaves_unmatched_keys_out(self):
+        before = {"a": {"v": 1}, "b": {"v": 2}}
+        after = {"a": {"v": 10}, "b": {"v": 20}}
+        diff = DeepDiff(before, after, include_paths="root['a'][*]")
+        assert set(diff['values_changed']) == {"root['a']['v']"}
