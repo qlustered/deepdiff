@@ -1092,7 +1092,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     child_relationship_param=reference_param1,
                     child_relationship_param2=reference_param2,
                     )
-                change_level.paired_by_key = match_key_spec is not None
+                change_level.paired_by_key = custom_pairing
                 self._report_result('iterable_item_removed', change_level, local_tree=local_tree)
 
             elif x is ListItemRemovedOrAdded:  # new item added
@@ -1103,7 +1103,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     child_relationship_param=reference_param1,
                     child_relationship_param2=reference_param2,
                     )
-                change_level.paired_by_key = match_key_spec is not None
+                change_level.paired_by_key = custom_pairing
                 self._report_result('iterable_item_added', change_level, local_tree=local_tree)
 
             else:  # check if item value has changed
@@ -1871,6 +1871,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                         child_relationship_param2=index2,
                     )
                     if other.item is notpresent:
+                        change_level.paired_by_key = self.iterable_compare_func is not None
                         self._report_result('iterable_item_added', change_level, local_tree=local_tree)
                     else:
                         parents_ids_added = add_to_frozen_set(parents_ids, item_id)
@@ -1900,6 +1901,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                         child_relationship_param2=index2,
                     )
                     if other.item is notpresent:
+                        change_level.paired_by_key = self.iterable_compare_func is not None
                         self._report_result('iterable_item_removed', change_level, local_tree=local_tree)
                     else:
                         # I was not able to make a test case for the following 2 lines since the cases end up
@@ -1951,6 +1953,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     child_relationship_param2=index2,
                 )
                 if other.item is notpresent:
+                    change_level.paired_by_key = self.iterable_compare_func is not None
                     self._report_result('iterable_item_added', change_level, local_tree=local_tree)
                 else:
                     parents_ids_added = add_to_frozen_set(parents_ids, item_id)
@@ -1975,6 +1978,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     child_relationship_param2=index2,
                 )
                 if other.item is notpresent:
+                    change_level.paired_by_key = self.iterable_compare_func is not None
                     self._report_result('iterable_item_removed', change_level, local_tree=local_tree)
                 else:
                     # Just like the case when report_repetition = True, these lines never run currently.

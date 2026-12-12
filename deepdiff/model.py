@@ -592,9 +592,9 @@ class DiffLevel:
 
         self.verbose_level = verbose_level
 
-        # True when this item was added or removed in a list whose items are paired by
-        # iterable_match_keys. Such an add and remove at the same index are different records,
-        # so they are not merged into values_changed.
+        # True when this item was added or removed in a list whose items are paired by a custom
+        # criterion: iterable_match_keys or iterable_compare_func. Such an add and remove at the
+        # same index are different records, so they are not merged into values_changed.
         self.paired_by_key = False
 
     def __repr__(self) -> str:
