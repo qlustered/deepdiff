@@ -1,7 +1,9 @@
 # DeepDiff Change log
 
 - v9-3-0
-    - Fixed `iterable_compare_func` reporting an item the compare function rejected as a `values_changed` instead of `iterable_item_removed` and `iterable_item_added` when the removed and added items land on the same index (#307) thanks to [suryakant-source](https://github.com/suryakant-source)
+    - Dropped the `cachebox` dependency. The distance cache (used when `cache_size > 0`) is now a thread-safe LRU on the standard library's `OrderedDict`, so `orderly-set` is the only core dependency and installing DeepDiff no longer pulls in a compiled Rust package (#681)
+    - Sped up DeepDiff by copying `DiffLevel` objects without `copy.copy`: up to 21% faster in the CPython benchmarks in #684, with identical results, thanks to [g4lb](https://github.com/g4lb)
+    - Updated dependencies, and moved the PR sandbox checks to [diffcage](https://github.com/qlustered/diffcage)
 
 - v9-2-0
     - Added `iterable_match_keys` to match list items by key per path, e.g. `{"root['orders']": "order_id", "root['orders'][*]['lines']": ("sku", "warehouse")}`. Inserted, removed and reordered records are reported per record at real list indexes, and `Delta` round-trips (#664)
