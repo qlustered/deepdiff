@@ -88,6 +88,11 @@ clear cross-platform speedup curve justifies otherwise.
 
 What works today:
 
+- A root diff lazily starts one worker pool for its parallel batches. The pool
+  closes when the diff finishes, and below-threshold comparisons do not start
+  worker processes. Comparisons with custom callbacks or operators retain a
+  separate pool per batch so callback state is not reused between batches.
+
 - `DeepDiff(..., multiprocessing=True, multiprocessing_workers=N, multiprocessing_threshold=K)`.
   Defaults are `False`, `min(4, cpu_count())`, and 64 jobs respectively. Defaults to
   off, so existing users see no behavior change.
