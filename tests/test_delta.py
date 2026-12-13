@@ -2415,6 +2415,24 @@ class TestDeltaCompareFunc:
         recreated_t2 = t1 + delta2
         assert t2 == recreated_t2
 
+    @pytest.mark.parametrize('diff_kwargs', [
+        {'iterable_compare_func': compare_func},
+        {'iterable_match_keys': {'root': 'id'}},
+    ])
+    @pytest.mark.parametrize('t1, t2', [
+        # A key is added to the moved item.
+        ([{'id': 1}, {'id': 2}], [{'id': 2, 'val': 1}, {'id': 1}]),
+        # A key is removed from the moved item.
+        ([{'id': 1}, {'id': 2, 'val': 1}], [{'id': 2}, {'id': 1}]),
+        # The item moves because another one is inserted before it.
+        ([{'id': 1}], [{'id': 2}, {'id': 1, 'val': 1}]),
+    ])
+    def test_bidirectional_delta_with_changes_inside_moved_item(self, diff_kwargs, t1, t2):
+        ddiff = DeepDiff(t1, t2, verbose_level=2, **diff_kwargs)
+        assert 'iterable_item_moved' in ddiff
+        delta = Delta(ddiff, bidirectional=True, raise_errors=True)
+        assert t2 == t1 + delta
+
     def test_delta_force1(self):
         t1 = {
             'x': {

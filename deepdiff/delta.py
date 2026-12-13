@@ -606,9 +606,14 @@ class Delta:
             if verify_changes:
                 self._do_verify_changes(path, expected_old_value, current_old_value)
 
-    def _do_item_removed(self, items):
+    def _do_item_removed(self, items, moved_paths=frozenset()):
         """
         Handle removing items.
+
+        moved_paths holds the old paths of moved items. Their expected value is their
+        value in t2, which they don't have yet when the changes inside them that are
+        applied after the move (such as dictionary_item_added) are still pending.
+        So they are not verified.
         """
         # Sorting the iterable_item_removed in reverse order based on the paths.
         # So that we delete a bigger index before a smaller index
@@ -644,7 +649,8 @@ class Delta:
 
             self._del_elem(parent, parent_to_obj_elem, parent_to_obj_action,
                            obj, elements, path, elem, action)
-            self._do_verify_changes(path, expected_old_value, current_old_value)
+            if path not in moved_paths:
+                self._do_verify_changes(path, expected_old_value, current_old_value)
 
     def _find_closest_iterable_element_for_index(self, obj, elem, expected_old_value):
         closest_elem = None
@@ -709,13 +715,15 @@ class Delta:
         iterable_item_removed = self.diff.get('iterable_item_removed', {})
 
         iterable_item_moved = self.diff.get('iterable_item_moved')
+        moved_paths = frozenset()
         if iterable_item_moved:
             # These will get added back during items_added
             removed_dict = {k: v["value"] for k, v in iterable_item_moved.items()}
             iterable_item_removed.update(removed_dict)
+            moved_paths = frozenset(removed_dict)
 
         if iterable_item_removed:
-            self._do_item_removed(iterable_item_removed)
+            self._do_item_removed(iterable_item_removed, moved_paths=moved_paths)
 
     def _do_dictionary_item_removed(self):
         dictionary_item_removed = self.diff.get('dictionary_item_removed')
