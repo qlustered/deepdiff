@@ -5,6 +5,9 @@ Changelog
 
 DeepDiff Changelog
 
+- Unreleased
+   - Fixed ``report_repetition=True`` deep-diffing every repeated item against a single close partner instead of reporting the extras as removed or added (#344)
+
 - v9-3-0
    - Dropped the ``cachebox`` dependency. The distance cache (used when ``cache_size > 0``) is now a thread-safe LRU on the standard library's ``OrderedDict``, so ``orderly-set`` is the only core dependency and installing DeepDiff no longer pulls in a compiled Rust package (#681)
    - Sped up DeepDiff by copying ``DiffLevel`` objects without ``copy.copy``: up to 21% faster in the CPython benchmarks in #684, with identical results, thanks to `g4lb <https://github.com/g4lb>`__
