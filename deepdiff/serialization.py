@@ -375,6 +375,37 @@ class _SafeConstructor:
         return self._wrapped(*args, **kwargs)
 
 
+def _unwrap_safe_constructors(obj, memo):
+    """
+    Replace any _SafeConstructor left in the loaded object with the type it wraps.
+
+    find_class can not tell whether a global will be called through REDUCE or is just
+    a reference to the type itself (for example the new_type of a Delta type change),
+    so the wrapper has to be swapped back once loading is done.
+    """
+    if isinstance(obj, _SafeConstructor):
+        return obj._wrapped
+    obj_id = id(obj)
+    if obj_id in memo:
+        return memo[obj_id]
+    memo[obj_id] = obj
+    if isinstance(obj, dict):
+        items = [(_unwrap_safe_constructors(k, memo), _unwrap_safe_constructors(v, memo)) for k, v in obj.items()]
+        obj.clear()
+        obj.update(items)
+    elif isinstance(obj, list):
+        obj[:] = [_unwrap_safe_constructors(item, memo) for item in obj]
+    elif isinstance(obj, (tuple, set, frozenset)):
+        items = [_unwrap_safe_constructors(item, memo) for item in obj]
+        if any(new is not old for new, old in zip(items, obj)):
+            if isinstance(obj, tuple) and hasattr(obj, '_make'):
+                obj = obj._make(items)  # type: ignore[attr-defined]
+            else:
+                obj = type(obj)(items)
+            memo[obj_id] = obj
+    return obj
+
+
 class _RestrictedUnpickler(pickle.Unpickler):
 
     def __init__(self, *args, **kwargs):
@@ -389,7 +420,14 @@ class _RestrictedUnpickler(pickle.Unpickler):
             self.safe_to_import = self.safe_to_import | SAFE_TO_IMPORT
         else:
             self.safe_to_import = SAFE_TO_IMPORT
+        self._handed_out_safe_constructor = False
         super().__init__(*args, **kwargs)
+
+    def load(self):
+        obj = super().load()
+        if self._handed_out_safe_constructor:
+            obj = _unwrap_safe_constructors(obj, memo={})
+        return obj
 
     def find_class(self, module, name):
         # Only allow safe classes from self.safe_to_import.
@@ -402,6 +440,7 @@ class _RestrictedUnpickler(pickle.Unpickler):
             cls = getattr(module_obj, name)
             # Wrap size-sensitive callables to prevent DoS via large allocations
             if cls in _SIZE_SENSITIVE_CALLABLES:
+                self._handed_out_safe_constructor = True
                 return _SafeConstructor(cls)
             return cls
         # Forbid everything else.
