@@ -212,6 +212,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                  zip_ordered_iterables: bool=False,
                  _parameters: Optional[Dict[str, Any]]=None,
                  _shared_parameters: Optional[Dict[str, Any]]=None,
+                 _parents_ids: Optional[FrozenSet[int]] = None,
                  **kwargs):
         super().__init__()
         # Defaults for glob path attributes — needed for non-root instances
@@ -411,7 +412,8 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             # _original_type is only used to pass the original type of the data. Currently only used for numpy arrays.
             # The reason is that we convert the numpy array to python list and then later for distance calculations
             # we convert only the the last dimension of it into numpy arrays.
-            self._diff(root, parents_ids=frozenset({id(t1)}), _original_type=_original_type)
+            parents_ids = add_to_frozen_set(_parents_ids, id(t1)) if _parents_ids else frozenset({id(t1)})
+            self._diff(root, parents_ids=parents_ids, _original_type=_original_type)
 
             if get_deep_distance and view in {TEXT_VIEW, TREE_VIEW}:
                 self.tree['deep_distance'] = self._get_rough_distance()
@@ -1419,7 +1421,8 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         return key1 + b'--' + key2 + b'dc'
 
     def _get_rough_distance_of_hashed_objs(
-            self, added_hash, removed_hash, added_hash_obj, removed_hash_obj, _original_type=None):
+            self, added_hash, removed_hash, added_hash_obj, removed_hash_obj,
+            _original_type=None, parents_ids=None):
         # We need the rough distance between the 2 objects to see if they qualify to be pairs or not
         _distance = cache_key = None
         if self._stats[DISTANCE_CACHE_ENABLED]:
@@ -1441,6 +1444,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 view=DELTA_VIEW,
                 _original_type=_original_type,
                 iterable_compare_func=self.iterable_compare_func,
+                _parents_ids=parents_ids,
             )
             _distance = diff._get_rough_distance()
             if cache_key and self._stats[DISTANCE_CACHE_ENABLED]:
@@ -1601,7 +1605,8 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     _distance = parallel_distances.get((added_hash, removed_hash))
                 if _distance is None:
                     _distance = self._get_rough_distance_of_hashed_objs(
-                        added_hash, removed_hash, added_hash_obj, removed_hash_obj, _original_type)
+                        added_hash, removed_hash, added_hash_obj, removed_hash_obj,
+                        _original_type, parents_ids=parents_ids)
                 _distance = cast(float, _distance)
                 # Left for future debugging
                 # print(f'{Fore.RED}distance of {added_hash_obj.item} and {removed_hash_obj.item}: {_distance}{Style.RESET_ALL}')
