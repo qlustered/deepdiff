@@ -1257,6 +1257,29 @@ class TestIgnoreOrderDelta:
         assert t1 + delta == t1_plus_delta, f"test_ignore_order_delta_cases {test_name} 'asserting that delta is not mutated once it is applied' failed"
         # assert not DeepDiff(t1_plus_delta, expected_t1_plus_delta, ignore_order=True), f"test_ignore_order_delta_cases {test_name} failed: diff = {DeepDiff(t1_plus_delta, expected_t1_plus_delta, ignore_order=True)}"
 
+    @pytest.mark.parametrize('t1, t2', [
+        ([1, 2], [0, 2, 3]),  # https://github.com/qlustered/deepdiff/issues/700
+        ([1, 2], [2, 3]),
+        ([1, 2, 3], [3, 2, 4]),
+        ((1, 2), (0, 2, 3)),
+        ([[1, 2]], [[0, 2, 3]]),
+        ([1, 2], [0, 2, 3.5]),
+        (['a', 1, 2], [2, 3, 'b']),
+        ([5, True], [True, 1]),
+    ])
+    def test_ignore_order_delta_subtracted_from_its_result(self, t1, t2):
+        """
+        With ignore_order the changed item is recorded at its index in t1 and t2, but applying
+        the delta moves items around. Subtracting the delta should still change the right item back.
+        """
+        options = dict(ignore_order=True, report_repetition=True)
+        diff = DeepDiff(t1, t2, **options)
+        delta = Delta(diff, bidirectional=True, raise_errors=True)
+        t1_plus_delta = t1 + delta
+        assert not DeepDiff(t1_plus_delta, t2, **options)
+        assert not DeepDiff(t1_plus_delta - delta, t1, **options)
+        assert not DeepDiff(t2 - delta, t1, **options)
+
 
 DELTA_NUMPY_TEST_CASES = {
     'delta_case15_similar_to_delta_numpy': {

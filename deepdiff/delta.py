@@ -583,6 +583,11 @@ class Delta:
                 obj=obj, path_for_err_reporting=path, expected_old_value=expected_old_value, elem=elem, action=action)
             if current_old_value is not_found:
                 continue  # pragma: no cover. I have not been able to write a test for this case. But we should still check for it.
+            moved_elem = self._find_moved_ignore_order_item(
+                obj, elements, elem, action, value, expected_old_value, current_old_value)
+            if moved_elem is not None:
+                elem = moved_elem
+                current_old_value = obj[elem]
             # With type change if we could have originally converted the type from old_value
             # to new_value just by applying the class of the new_value, then we might not include the new_value
             # in the delta dictionary. That is defined in Model.DeltaResult._from_tree_type_changes
@@ -605,6 +610,45 @@ class Delta:
 
             if verify_changes:
                 self._do_verify_changes(path, expected_old_value, current_old_value)
+
+    def _find_moved_ignore_order_item(self, obj, elements, elem, action, change, expected_old_value, current_old_value):
+        """
+        With ignore_order=True, the index of a changed item is just where that item happened to be.
+        Applying a delta can move items around, for example when subtracting a delta from the object
+        it produced. So if the item at that index doesn't have the expected old value, look for the
+        closest item that does, like _do_item_removed does.
+        Returns the index of that item, or None to keep using elem.
+        """
+        if expected_old_value is not_found or self._iterable_compare_func_was_used:
+            return None
+        if action != GET or not isinstance(elem, int) or not isinstance(obj, (list, tuple)):
+            return None
+        list_path = tuple(elements[:-1])
+        try:
+            # Compare types too: 1 == True in Python, but they are different values to DeepDiff.
+            if type(current_old_value) is type(expected_old_value) and current_old_value == expected_old_value:
+                return None
+            removed_indexes = {}
+            for path, indexes in self.diff.get('iterable_items_removed_at_indexes', {}).items():
+                if tuple(_path_to_elements(path)) == list_path:
+                    removed_indexes = indexes
+            if not removed_indexes and not any(
+                    tuple(_path_to_elements(path)) == list_path
+                    for path in self.diff.get('iterable_items_added_at_indexes', {})):
+                # No items were added or removed, so only new_path can tell us that the list was diffed
+                # with ignore_order. Lists diffed in order can have new_path too, but they come with opcodes.
+                new_path = change.get('new_path')
+                if not new_path or tuple(_path_to_elements(new_path))[:-1] != list_path:
+                    return None
+                if any(tuple(_path_to_elements(path)) == list_path
+                       for path in self.diff.get('_iterable_opcodes', {})):
+                    return None
+            # Items that are about to be removed are checked against their own values, so leave them alone.
+            return self._find_closest_iterable_element_for_index(
+                obj, elem, expected_old_value, skip_indexes=removed_indexes, same_type=True)
+        except Exception:
+            # Values that can't be compared to each other, such as numpy arrays.
+            return None
 
     def _do_item_removed(self, items):
         """
@@ -646,13 +690,15 @@ class Delta:
                            obj, elements, path, elem, action)
             self._do_verify_changes(path, expected_old_value, current_old_value)
 
-    def _find_closest_iterable_element_for_index(self, obj, elem, expected_old_value):
+    def _find_closest_iterable_element_for_index(self, obj, elem, expected_old_value, skip_indexes=(), same_type=False):
         closest_elem = None
         closest_distance = float('inf')
         for index, value in enumerate(obj):
             dist = abs(index - elem)
             if dist > closest_distance:
                 break
+            if index in skip_indexes or (same_type and type(value) is not type(expected_old_value)):
+                continue
             if value == expected_old_value and dist < closest_distance:
                 closest_elem = index
                 closest_distance = dist
@@ -874,6 +920,7 @@ class Delta:
                     r_diff[action][reverse_path] = {
                         'new_value': path_info['old_value'], 'old_value': path_info['new_value']
                     } 
+                    self._add_reverse_new_path(r_diff[action][reverse_path], path, path_info)
             elif action == 'type_changes':
                 r_diff[action] = {}
                 for path, path_info in info.items():
@@ -885,6 +932,7 @@ class Delta:
                         r_diff[action][reverse_path]['old_value'] = path_info['new_value']
                     if 'old_value' in path_info:
                         r_diff[action][reverse_path]['new_value'] = path_info['old_value']
+                    self._add_reverse_new_path(r_diff[action][reverse_path], path, path_info)
             elif action == 'iterable_item_moved':
                 r_diff[action] = {}
                 for path, path_info in info.items():
@@ -910,6 +958,15 @@ class Delta:
                         )
                         r_diff[action][path].append(new_op_code)
         return r_diff
+
+    def _add_reverse_new_path(self, reverse_info, path, path_info):
+        """
+        Keep the original path as new_path of the reversed change, so the reversed delta still shows
+        that the item moved. _find_moved_ignore_order_item relies on it.
+        When iterable_compare_func was used, paths of moved items have a different meaning, so leave those alone.
+        """
+        if path_info.get('new_path') and not self._iterable_compare_func_was_used:
+            reverse_info['new_path'] = path
 
     def dump(self, file):
         """
