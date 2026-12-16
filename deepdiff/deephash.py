@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import io
 import logging
 import datetime
 import uuid
@@ -433,6 +434,21 @@ class DeepHash(Base):
     def items(self) -> Generator[Tuple[Any, Any], None, None]:
         return ((self._unwrap_hash_key(i), v[0]) for i, v in self.hashes.items())
 
+    def _mark_unprocessed(self, obj: Any) -> HashTuple:
+        """Record an unprocessable object and return the unprocessed sentinel tuple."""
+        self.hashes[UNPROCESSED_KEY].append(obj)  # type: ignore
+        return (unprocessed, 0)
+
+    @staticmethod
+    def _is_unreadable_stream(obj: Any) -> bool:
+        """Return True if obj is a closed, detached, or non-readable io.IOBase stream."""
+        if not isinstance(obj, io.IOBase):
+            return False
+        try:
+            return bool(obj.closed or not obj.readable())
+        except (io.UnsupportedOperation, ValueError):
+            return True
+
     def _prep_obj(self, obj: Any, parent: str, parents_ids: frozenset = EMPTY_FROZENSET, is_namedtuple: bool = False, is_pydantic_object: bool = False) -> HashTuple:
         """prepping objects"""
         original_type = type(obj) if not isinstance(obj, type) else obj
@@ -458,8 +474,7 @@ class DeepHash(Base):
             except AttributeError:
                 pass
         else:
-            self.hashes[UNPROCESSED_KEY].append(obj)  # type: ignore
-            return (unprocessed, 0)
+            return self._mark_unprocessed(obj)
         obj = d
 
         result, counts = self._prep_dict(obj, parent=parent, parents_ids=parents_ids,
@@ -538,23 +553,38 @@ class DeepHash(Base):
 
     def _prep_iterable(self, obj: Iterable[Any], parent: str, parents_ids: frozenset = EMPTY_FROZENSET) -> HashTuple:
 
+        if self._is_unreadable_stream(obj):
+            return self._mark_unprocessed(obj)
+
         counts = 1
         result = defaultdict(int)
 
-        for i, item in enumerate(obj):
-            new_parent = "{}[{}]".format(parent, i)
-            if self._skip_this(item, parent=new_parent):
-                continue
-
-            item_id = get_id(item)
-            if parents_ids and item_id in parents_ids:
-                continue
-
-            parents_ids_added = add_to_frozen_set(parents_ids, item_id)
-            hashed, count = self._hash(item, parent=new_parent, parents_ids=parents_ids_added)
-            # counting repetitions
-            result[hashed] += 1
-            counts += count
+        iterating = True
+        try:
+            for i, item in enumerate(obj):
+                iterating = False
+                new_parent = "{}[{}]".format(parent, i)
+                if not self._skip_this(item, parent=new_parent):
+                    item_id = get_id(item)
+                    if not (parents_ids and item_id in parents_ids):
+                        parents_ids_added = add_to_frozen_set(parents_ids, item_id)
+                        hashed, count = self._hash(item, parent=new_parent, parents_ids=parents_ids_added)
+                        # counting repetitions
+                        result[hashed] += 1
+                        counts += count
+                iterating = True
+        except io.UnsupportedOperation:
+            if iterating:
+                return self._mark_unprocessed(obj)
+            raise
+        except UnicodeDecodeError:
+            if iterating and self.ignore_encoding_errors and isinstance(obj, io.IOBase):
+                return self._mark_unprocessed(obj)
+            raise
+        except ValueError:
+            if iterating and self._is_unreadable_stream(obj):
+                return self._mark_unprocessed(obj)
+            raise
 
         if self.ignore_repetition:
             result = list(result.keys())
