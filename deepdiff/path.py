@@ -392,15 +392,14 @@ class GlobPathMatcher:
         target = _path_to_elements(path_string, root_element=('root', GETATTR))[1:]
         return self._match_segments(target, 0, 0, {}, allow_extra_target=False)
 
-    def match_or_is_ancestor(self, path_string):
+    def match_or_is_ancestor(self, path_string, *, include_descendants=False):
         """Return True if *path_string* matches OR is an ancestor of a potential match.
 
-        This is needed for ``include_paths``: we must not prune a path that
-        could lead to a matching descendant.
+        When traversing ``include_paths``, set ``include_descendants`` to also
+        visit children of a container that already matched.
         """
         target = _path_to_elements(path_string, root_element=('root', GETATTR))[1:]
-        memo = {}
-        return (self._match_segments(target, 0, 0, memo, allow_extra_target=False)
+        return (self._match_segments(target, 0, 0, {}, allow_extra_target=include_descendants)
                 or self._could_match_descendant(target, 0, 0, {}))
 
     def match_or_is_descendant(self, path_string):
