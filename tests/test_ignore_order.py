@@ -1016,6 +1016,49 @@ class TestIgnoreOrder:
 
 
 
+
+    def test_report_repetition_unequal_counts_for_close_pairs(self):
+        # Identical dicts that are close to a single richer dict must not all
+        # deep-diff against that one item when report_repetition=True (#344).
+        t1 = [{"id": 1}, {"id": 1}, {"id": 1}]
+        t2 = [{"id": 1, "name": 1}]
+        ddiff = DeepDiff(
+            t1, t2,
+            ignore_order=True,
+            report_repetition=True,
+            cutoff_intersection_for_pairs=1,
+            cutoff_distance_for_pairs=1,
+        )
+        assert ddiff == {
+            'dictionary_item_added': ["root[0]['name']"],
+            'iterable_item_removed': {'root[1]': {'id': 1}, 'root[2]': {'id': 1}},
+        }
+
+        t1b = [{"id": 1}, {"id": 1}]
+        t2b = [{"id": 1, "name": 1}]
+        ddiff_b = DeepDiff(
+            t1b, t2b,
+            ignore_order=True,
+            report_repetition=True,
+            cutoff_intersection_for_pairs=1,
+            cutoff_distance_for_pairs=1,
+        )
+        assert ddiff_b == {
+            'dictionary_item_added': ["root[0]['name']"],
+            'iterable_item_removed': {'root[1]': {'id': 1}},
+        }
+
+        # Exact equal items still report a repetition_change.
+        ddiff_same = DeepDiff(
+            [{"id": 1}, {"id": 1}],
+            [{"id": 1}],
+            ignore_order=True,
+            report_repetition=True,
+            cutoff_intersection_for_pairs=1,
+            cutoff_distance_for_pairs=1,
+        )
+        assert 'repetition_change' in ddiff_same
+
 class TestCompareFuncIgnoreOrder:
 
     def test_ignore_order_with_compare_func_to_guide_comparison(self):

@@ -1854,31 +1854,59 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                     return  # pragma: no cover. This is already covered for addition (when report_repetition=False).
                 other = get_other_pair(hash_value)
                 item_id = id(other.item)
-                indexes = t2_hashtable[hash_value].indexes if other.item is notpresent else other.indexes
+                t2_indexes = list(t2_hashtable[hash_value].indexes)
                 # When we report repetitions, we want the child_relationship_param2 only if there is no repetition.
                 # Because when there is a repetition, we report it in a different way (iterable_items_added_at_indexes for example).
                 # When there is no repetition, we want child_relationship_param2 so that we report the "new_path" correctly.
-                if len(t2_hashtable[hash_value].indexes) == 1:
-                    index2 = t2_hashtable[hash_value].indexes[0]
-                else:
-                    index2 = None
-                for i in indexes:
-                    change_level = level.branch_deeper(
-                        other.item,
-                        t2_hashtable[hash_value].item,
-                        child_relationship_class=SubscriptableIterableRelationship,
-                        child_relationship_param=i,
-                        child_relationship_param2=index2,
-                    )
-                    if other.item is notpresent:
+                if other.item is notpresent:
+                    for i in t2_indexes:
+                        index2 = t2_indexes[0] if len(t2_indexes) == 1 else None
+                        change_level = level.branch_deeper(
+                            notpresent,
+                            t2_hashtable[hash_value].item,
+                            child_relationship_class=SubscriptableIterableRelationship,
+                            child_relationship_param=i,
+                            child_relationship_param2=index2,
+                        )
                         self._report_result('iterable_item_added', change_level, local_tree=local_tree)
-                    else:
+                else:
+                    # Distance pairing is one hash to one hash. With unequal repetition
+                    # counts, only min(n1, n2) items should deep-diff; the rest are
+                    # plain additions/removals (issue #344).
+                    t1_indexes = list(other.indexes)
+                    paired = min(len(t1_indexes), len(t2_indexes))
+                    index2 = t2_indexes[0] if len(t2_indexes) == 1 else None
+                    for i in t1_indexes[:paired]:
+                        change_level = level.branch_deeper(
+                            other.item,
+                            t2_hashtable[hash_value].item,
+                            child_relationship_class=SubscriptableIterableRelationship,
+                            child_relationship_param=i,
+                            child_relationship_param2=index2,
+                        )
                         parents_ids_added = add_to_frozen_set(parents_ids, item_id)
                         if pending_subtree_jobs is None:
                             self._diff(change_level, parents_ids_added, local_tree=local_tree)
                         else:
                             pending_subtree_jobs.append(
                                 (change_level, other.item, t2_hashtable[hash_value].item, parents_ids_added))
+                    for i in t1_indexes[paired:]:
+                        change_level = level.branch_deeper(
+                            other.item,
+                            notpresent,
+                            child_relationship_class=SubscriptableIterableRelationship,
+                            child_relationship_param=i,
+                        )
+                        self._report_result('iterable_item_removed', change_level, local_tree=local_tree)
+                    for i in t2_indexes[paired:]:
+                        change_level = level.branch_deeper(
+                            notpresent,
+                            t2_hashtable[hash_value].item,
+                            child_relationship_class=SubscriptableIterableRelationship,
+                            child_relationship_param=i,
+                            child_relationship_param2=index2,
+                        )
+                        self._report_result('iterable_item_added', change_level, local_tree=local_tree)
             for hash_value in hashes_removed:
                 if self._count_diff() is StopIteration:
                     return  # pragma: no cover. This is already covered for addition.
