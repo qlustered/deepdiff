@@ -1,22 +1,26 @@
 #!/usr/bin/env python
 """
-Create a .env file in this folder that has BUILD_PATH defined, otherwise the _build will be used.
+Build the docs twice: once as "current" and once as the release version from pyproject.toml.
+
+Create a .env file in this folder that has BUILD_PATH defined, otherwise _build will be used.
 Then run ./buildme.py
-It will remove the contents of the BUILD_PATH folder and recreate it.
+Each version is built into BUILD_PATH/<version>, which is removed and recreated.
 """
 import os
-import datetime
+import sys
 import shutil
+import tomllib
 from dotenv import load_dotenv
 from sphinx.cmd.build import main as sphinx_main
 
 CACHE_PATH = '/tmp/sphinx_doctree'
+DOCS_DIR = os.path.dirname(os.path.abspath(__file__))
+PYPROJECT_PATH = os.path.join(DOCS_DIR, '..', 'pyproject.toml')
 
 
-def ensure_dir(file_path):
-    directory = os.path.dirname(file_path)
-    if not os.path.exists(directory):
-        os.makedirs(directory)
+def get_release_version():
+    with open(PYPROJECT_PATH, 'rb') as f:
+        return tomllib.load(f)['project']['version']
 
 
 def delete_dir_contents(directory):
@@ -24,15 +28,21 @@ def delete_dir_contents(directory):
         shutil.rmtree(directory)
 
 
-if __name__ == "__main__":
-    load_dotenv(override=True)
-    build_path = os.environ.get('BUILD_PATH', '_build')
-    doc_version = os.environ.get('DOC_VERSION', '')
-    if not build_path.endswith('/'):
-        build_path = build_path + '/'
-    build_path += doc_version
-    argv = ['-b', 'html', '-d', CACHE_PATH, '.', build_path]
-    ensure_dir(build_path)
+def build(build_root, doc_version):
+    build_path = os.path.join(build_root, doc_version)
+    # conf.py reads DOC_VERSION to set html_baseurl.
+    os.environ['DOC_VERSION'] = doc_version
+    os.makedirs(build_root, exist_ok=True)
     delete_dir_contents(build_path)
-    delete_dir_contents('/tmp/sphinx_doctree')  # Disable this for faster build time but it might not properly invalidate the cache
-    sphinx_main(argv)
+    delete_dir_contents(CACHE_PATH)  # Disable this for faster build time but it might not properly invalidate the cache
+    print(f'Building docs for {doc_version} into {build_path}')
+    return sphinx_main(['-b', 'html', '-d', CACHE_PATH, DOCS_DIR, build_path])
+
+
+if __name__ == "__main__":
+    load_dotenv(os.path.join(DOCS_DIR, '.env'), override=True)
+    build_root = os.environ.get('BUILD_PATH', os.path.join(DOCS_DIR, '_build'))
+    for doc_version in ('current', get_release_version()):
+        exit_code = build(build_root, doc_version)
+        if exit_code:
+            sys.exit(exit_code)

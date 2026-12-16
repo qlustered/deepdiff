@@ -6,7 +6,7 @@
 cd docs && source ~/.venvs/deep/bin/activate && python buildme.py
 ```
 
-The build output goes to `~/Workspace/sites/blog/public/deepdiff/<version>/` (configured via `docs/.env`).
+It builds the docs twice, into `~/Workspace/sites/blog/public/deepdiff/current/` and `.../<version>/`, where `<version>` is read from `pyproject.toml`. The output root is `BUILD_PATH` in `docs/.env`.
 To verify changes, check the generated HTML, e.g. `~/Workspace/sites/blog/public/deepdiff/8.7.0/faq.html`.
 
 The Sphinx doctree cache is stored in `/tmp/sphinx_doctree`. The build script clears it each run. If you get permission errors on that directory, ask the user to `rm -rf /tmp/sphinx_doctree` first.
@@ -32,6 +32,6 @@ These files have a `:orphan:` directive on line 1 (needed by Sphinx to suppress 
 ## File Structure
 
 - `conf.py` — Sphinx configuration
-- `buildme.py` — Build script (reads `.env` for `BUILD_PATH` and `DOC_VERSION`)
+- `buildme.py` — Build script (reads `BUILD_PATH` from `.env`; sets `DOC_VERSION` for each build)
 - `_templates/page.html` — Extends `furo/page.html` for GA4 and custom footer
 - `_static/custom.css` — Loads Open Sans font from Google Fonts

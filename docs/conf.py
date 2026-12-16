@@ -15,7 +15,6 @@
 import sys
 import os
 import datetime
-from dotenv import load_dotenv
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -67,7 +66,7 @@ version = '9.3.0'
 # The full version, including alpha/beta/rc tags.
 release = '9.3.0'
 
-load_dotenv(override=True)
+# buildme.py sets DOC_VERSION ("current" or the release version) for each build.
 DOC_VERSION = os.environ.get('DOC_VERSION', version)
 
 
