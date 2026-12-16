@@ -34,7 +34,6 @@ sys.path.insert(0, os.path.abspath('..'))
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.doctest',
-    'sphinx_sitemap',
     'sphinxemoji.sphinxemoji',
 ]
 
@@ -301,12 +300,8 @@ html_search_language = 'en'
 # Output file base name for HTML help builder.
 htmlhelp_basename = 'DeepDiffdoc'
 
-# Sitemap settings:
-
-# Keep the trailing slash: sphinx-sitemap concatenates html_baseurl + page link
-# (its own rstrip("/") + "/" normalization discards the result, at least in 2.9.0).
+# Used by Sphinx for the <link rel="canonical"> tag on each page.
 html_baseurl = f'https://zepworks.com/deepdiff/{DOC_VERSION}/'
-sitemap_url_scheme = "{link}"
 
 # -- Options for LaTeX output ---------------------------------------------
 
