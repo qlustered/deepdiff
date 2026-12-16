@@ -30,8 +30,6 @@ def delete_dir_contents(directory):
 
 def build(build_root, doc_version):
     build_path = os.path.join(build_root, doc_version)
-    # conf.py reads DOC_VERSION to set html_baseurl.
-    os.environ['DOC_VERSION'] = doc_version
     os.makedirs(build_root, exist_ok=True)
     delete_dir_contents(build_path)
     delete_dir_contents(CACHE_PATH)  # Disable this for faster build time but it might not properly invalidate the cache
