@@ -46,7 +46,7 @@ from deepdiff.lfucache import LFUCache, DummyLFU
 from deepdiff.colored_view import ColoredView
 from deepdiff.match_keys import CompiledMatchKeys, KeySpec, get_key_matching_pairs
 from deepdiff._multiprocessing import (
-    normalize_mp_config, compute_distances_parallel,
+    WorkerPool, normalize_mp_config, compute_distances_parallel,
     compute_hashes_parallel, compute_subtree_diffs_parallel,
 )
 
@@ -406,6 +406,13 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         self.t1 = t1
         self.t2 = t2
 
+        worker_pool = None
+        mp_config = getattr(self, '_mp_config', None)
+        if (self.is_root and mp_config is not None and mp_config.enabled and mp_config.workers > 1
+                and self._can_reuse_worker_pool()):
+            worker_pool = self._mp_pool = WorkerPool(mp_config.workers)
+            self._shared_parameters['_mp_pool'] = worker_pool
+
         try:
             root = DiffLevel(t1, t2, verbose_level=self.verbose_level)
             # _original_type is only used to pass the original type of the data. Currently only used for numpy arrays.
@@ -425,6 +432,9 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 self.update(view_results)
         finally:
             if self.is_root:
+                if worker_pool is not None:
+                    worker_pool.close()
+                    del self._mp_pool
                 if cache_purge_level:
                     del self._distance_cache
                     del self.hashes
@@ -445,6 +455,17 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         result['ignore_repetition'] = not self.report_repetition
         result['number_to_string_func'] = self.number_to_string
         return result
+
+    def _can_reuse_worker_pool(self):
+        # Picklability does not rule out process-local state in user callbacks.
+        return self.number_to_string is number_to_string and not self.custom_operators and all(
+            getattr(self, name, None) is None
+            for name in (
+                'hasher', 'iterable_compare_func', 'ignore_order_func',
+                'exclude_obj_callback', 'exclude_obj_callback_strict',
+                'include_obj_callback', 'include_obj_callback_strict',
+            )
+        )
 
     def _report_result(self, report_type, change_level, local_tree=None):
         """
@@ -1323,6 +1344,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             jobs=jobs,
             deephash_parameters=self.deephash_parameters,
             config=mp_config,
+            pool=getattr(self, '_mp_pool', None),
         )
         if hashes is None:
             return None, None
@@ -1496,6 +1518,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             original_type=_original_type,
             iterable_compare_func=self.iterable_compare_func,
             config=mp_config,
+            pool=getattr(self, '_mp_pool', None),
         )
         if result is None:
             return None
@@ -1752,6 +1775,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
                 parameters=self._parameters,
                 original_type=_original_type,
                 config=mp_config,
+                pool=getattr(self, '_mp_pool', None),
             )
             if outcome is not None:
                 parallel_results, worker_stats = outcome

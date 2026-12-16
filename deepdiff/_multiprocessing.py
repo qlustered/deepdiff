@@ -16,8 +16,12 @@ Only module-level callables live here so the module is safe under the
 
 import os
 import pickle
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
+
+if TYPE_CHECKING:
+    from concurrent.futures import Future, ProcessPoolExecutor
 
 
 DEFAULT_MAX_WORKERS = 4
@@ -73,6 +77,52 @@ class MPConfig:
 
     def should_parallelize(self, n_jobs: int) -> bool:
         return self.enabled and self.workers > 1 and n_jobs >= self.threshold
+
+
+class WorkerPool:
+    """Lazily start one executor for a root diff and its serial recursion."""
+
+    def __init__(self, workers: int) -> None:
+        self._workers = workers
+        self._executor: Optional['ProcessPoolExecutor'] = None
+
+    def get(self) -> 'ProcessPoolExecutor':
+        if self._executor is None:
+            from concurrent.futures import ProcessPoolExecutor
+
+            self._executor = ProcessPoolExecutor(max_workers=self._workers)
+        return self._executor
+
+    def close(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown()
+            self._executor = None
+
+
+@contextmanager
+def _submit_batch(
+    worker: Callable,
+    payloads: list,
+    config: MPConfig,
+    pool: Optional[WorkerPool],
+) -> Iterator[Iterator['Future']]:
+    from concurrent.futures import as_completed, wait
+
+    owner = pool if pool is not None else WorkerPool(config.workers)
+    futures = []
+    try:
+        executor = owner.get()
+        for payload in payloads:
+            futures.append(executor.submit(worker, payload))
+        yield as_completed(futures)
+    except BaseException:
+        # Fallback or error propagation must not overlap work from this batch.
+        if pool is not None:
+            wait(futures)
+        raise
+    finally:
+        if pool is None:
+            owner.close()
 
 
 def normalize_mp_config(
@@ -197,6 +247,8 @@ def compute_distances_parallel(
     original_type: Any,
     iterable_compare_func: Optional[Callable],
     config: MPConfig,
+    *,
+    pool: Optional[WorkerPool] = None,
 ) -> Optional[Tuple[Dict[Tuple[Any, Any], float], Dict[str, Any]]]:
     """Run ``_distance_worker`` over ``jobs`` and return distances by pair.
 
@@ -234,10 +286,6 @@ def compute_distances_parallel(
     if not is_pickleable(jobs[0]):
         return None
 
-    # Imported lazily so importing this module does not pay the cost when
-    # multiprocessing is disabled.
-    from concurrent.futures import ProcessPoolExecutor, as_completed
-
     payloads = []
     for i, job in enumerate(jobs):
         added_item = job[2]
@@ -249,9 +297,8 @@ def compute_distances_parallel(
     results_by_index: Dict[int, float] = {}
     stats_deltas: List[Dict[str, Any]] = []
     try:
-        with ProcessPoolExecutor(max_workers=config.workers) as executor:
-            futures = [executor.submit(_distance_worker, payload) for payload in payloads]
-            for future in as_completed(futures):
+        with _submit_batch(_distance_worker, payloads, config, pool) as futures:
+            for future in futures:
                 # Re-raise worker exceptions in the parent so they surface as
                 # normal DeepDiff exceptions instead of being swallowed.
                 idx, distance, stats_delta = future.result()
@@ -347,6 +394,8 @@ def compute_subtree_diffs_parallel(
     parameters: Dict[str, Any],
     original_type: Any,
     config: MPConfig,
+    *,
+    pool: Optional[WorkerPool] = None,
 ) -> Optional[Tuple[List[List[Tuple[str, Any]]], Dict[str, Any]]]:
     """Run ``_subtree_diff_worker`` over ``jobs`` and return per-job entries.
 
@@ -376,8 +425,6 @@ def compute_subtree_diffs_parallel(
     if not is_pickleable(jobs[0]):
         return None
 
-    from concurrent.futures import ProcessPoolExecutor, as_completed
-
     payloads = [
         (i, sanitized_params, t1_item, t2_item, original_type)
         for i, (t1_item, t2_item) in enumerate(jobs)
@@ -386,9 +433,8 @@ def compute_subtree_diffs_parallel(
     results_by_index: Dict[int, List[Tuple[str, Any]]] = {}
     stats_deltas: List[Dict[str, Any]] = []
     try:
-        with ProcessPoolExecutor(max_workers=config.workers) as executor:
-            futures = [executor.submit(_subtree_diff_worker, payload) for payload in payloads]
-            for future in as_completed(futures):
+        with _submit_batch(_subtree_diff_worker, payloads, config, pool) as futures:
+            for future in futures:
                 idx, entries, stats_delta = future.result()
                 results_by_index[idx] = entries
                 stats_deltas.append(stats_delta)
@@ -405,6 +451,8 @@ def compute_hashes_parallel(
     jobs: List[Tuple[Any, str]],
     deephash_parameters: Dict[str, Any],
     config: MPConfig,
+    *,
+    pool: Optional[WorkerPool] = None,
 ) -> Optional[List[Optional[str]]]:
     """Run ``_hash_worker`` over ``jobs`` and return per-item hashes.
 
@@ -433,8 +481,6 @@ def compute_hashes_parallel(
     if not is_pickleable(jobs[0]):
         return None
 
-    from concurrent.futures import ProcessPoolExecutor, as_completed
-
     payloads = [
         (i, item, parent_path, deephash_parameters)
         for i, (item, parent_path) in enumerate(jobs)
@@ -442,9 +488,8 @@ def compute_hashes_parallel(
 
     results_by_index: Dict[int, Optional[str]] = {}
     try:
-        with ProcessPoolExecutor(max_workers=config.workers) as executor:
-            futures = [executor.submit(_hash_worker, payload) for payload in payloads]
-            for future in as_completed(futures):
+        with _submit_batch(_hash_worker, payloads, config, pool) as futures:
+            for future in futures:
                 idx, item_hash = future.result()
                 results_by_index[idx] = item_hash
     except (pickle.PicklingError, AttributeError, TypeError):

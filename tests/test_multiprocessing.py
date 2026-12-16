@@ -7,6 +7,8 @@ insurance and mark the spawn-heavy cases ``@pytest.mark.slow`` so the default
 ``pytest`` run stays fast; ``--runslow`` exercises the full matrix.
 """
 
+from concurrent import futures
+
 import pytest
 
 from deepdiff import DeepDiff
@@ -90,6 +92,59 @@ class TestParamWiring:
     def test_invalid_workers_surfaces_at_diff_level(self):
         with pytest.raises(ValueError):
             DeepDiff([1], [2], multiprocessing=True, multiprocessing_workers=0)
+
+
+class TestWorkerPoolLifetime:
+
+    @pytest.fixture
+    def executors(self, monkeypatch):
+        created = []
+
+        class TrackingExecutor(futures.ThreadPoolExecutor):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.closed = False
+                created.append(self)
+
+            def shutdown(self, *args, **kwargs):
+                super().shutdown(*args, **kwargs)
+                self.closed = True
+
+        monkeypatch.setattr(futures, 'ProcessPoolExecutor', TrackingExecutor)
+        return created
+
+    def test_reuses_executor_across_batches_and_closes_it(self, executors):
+        left = {'first': [1, 2, 3], 'second': [4, 5, 6]}
+        right = {'first': [1, 2, 7], 'second': [4, 5, 8]}
+        options = dict(ignore_order=True)
+        assert _run_parallel(left, right, **options) == DeepDiff(left, right, **options)
+        assert len(executors) == 1
+        assert executors[0].closed
+
+    def test_below_threshold_has_no_executor(self, executors):
+        DeepDiff(
+            [1, 2], [1, 3], ignore_order=True, multiprocessing=True,
+            multiprocessing_threshold=10,
+        )
+        assert executors == []
+
+    def test_custom_hasher_retains_separate_executors(self, executors):
+        left = {'first': [1, 2, 3], 'second': [4, 5, 6]}
+        right = {'first': [1, 2, 7], 'second': [4, 5, 8]}
+        options = dict(ignore_order=True, hasher=_hex_hasher)
+        assert _run_parallel(left, right, **options) == DeepDiff(left, right, **options)
+        assert len(executors) >= 4
+        assert all(executor.closed for executor in executors)
+
+    def test_closes_executor_on_worker_error(self, executors, monkeypatch):
+        def fail(job):
+            raise RuntimeError('hash worker failed')
+
+        monkeypatch.setattr('deepdiff._multiprocessing._hash_worker', fail)
+        with pytest.raises(RuntimeError, match='hash worker failed'):
+            _run_parallel([1, 2], [1, 3], ignore_order=True)
+        assert len(executors) == 1
+        assert executors[0].closed
 
 
 class TestHashesParallelHelper:
