@@ -3058,3 +3058,59 @@ class TestDeltaCompareFunc:
         assert [item for item in result if "id" not in item] == [], \
             "Phantom entries (dicts missing 'id') found in result"
         assert result == t2
+
+
+class TestDeltaApplicationIndependence:
+    """https://github.com/qlustered/deepdiff/issues/655
+
+    Applying one Delta must not install references to the values stored in
+    the delta's diff: each result has to own its own copy so that mutating
+    one result can not change another result or the reusable Delta itself.
+    """
+
+    def test_added_mutable_values_are_not_shared_between_results(self):
+        delta = Delta(DeepDiff({}, {"tags": []}))
+
+        left = {} + delta
+        right = {} + delta
+
+        left["tags"].append("left only")
+
+        assert right == {"tags": []}
+        assert {} + delta == {"tags": []}
+
+    def test_added_mutable_values_are_not_shared_when_mutate(self):
+        delta = Delta(DeepDiff({}, {"tags": []}), mutate=True)
+
+        left, right = {}, {}
+        left + delta
+        right + delta
+
+        left["tags"].append("left only")
+
+        assert right == {"tags": []}
+        third = {}
+        third + delta
+        assert third == {"tags": []}
+
+    def test_replaced_mutable_values_are_not_shared_between_results(self):
+        delta = Delta(DeepDiff({"a": None}, {"a": {"nested": [1]}}))
+
+        left = {"a": None} + delta
+        right = {"a": None} + delta
+
+        left["a"]["nested"].append(2)
+
+        assert right == {"a": {"nested": [1]}}
+        assert {"a": None} + delta == {"a": {"nested": [1]}}
+
+    def test_added_iterable_items_are_not_shared_between_results(self):
+        delta = Delta(DeepDiff([], [{"x": 1}]))
+
+        left = [] + delta
+        right = [] + delta
+
+        left[0]["y"] = 2
+
+        assert right == [{"x": 1}]
+        assert [] + delta == [{"x": 1}]
