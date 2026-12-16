@@ -464,7 +464,7 @@ wheels = [
 
 [[package]]
 name = "deepdiff"
-version = "9.2.1"
+version = "9.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "orderly-set" },
@@ -497,7 +497,6 @@ dev = [
 docs = [
     { name = "furo" },
     { name = "sphinx" },
-    { name = "sphinx-sitemap" },
     { name = "sphinxemoji" },
 ]
 optimize = [
@@ -548,7 +547,6 @@ requires-dist = [
     { name = "pytz", marker = "extra == 'dev'" },
     { name = "pyyaml", marker = "extra == 'cli'", specifier = "~=6.0.3" },
     { name = "sphinx", marker = "extra == 'docs'", specifier = "~=9.0.4" },
-    { name = "sphinx-sitemap", marker = "extra == 'docs'", specifier = "~=2.9.0" },
     { name = "sphinxemoji", marker = "extra == 'docs'", specifier = "~=0.3.2" },
     { name = "tomli-w", marker = "extra == 'dev'", specifier = "~=1.2.0" },
     { name = "uuid6", marker = "extra == 'dev'", specifier = "==2025.0.1" },
@@ -1951,30 +1949,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/98/0b/a866924ded68efec7a1759587a4e478aec7559d8165fac8b2ad1c0e774d6/sphinx_basic_ng-1.0.0b2.tar.gz", hash = "sha256:9ec55a47c90c8c002b5960c57492ec3021f5193cb26cebc2dc4ea226848651c9", size = 20736, upload-time = "2023-07-08T18:40:54.166Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/3c/dd/018ce05c532a22007ac58d4f45232514cd9d6dd0ee1dc374e309db830983/sphinx_basic_ng-1.0.0b2-py3-none-any.whl", hash = "sha256:eb09aedbabfb650607e9b4b68c9d240b90b1e1be221d6ad71d61c52e29f7932b", size = 22496, upload-time = "2023-07-08T18:40:52.659Z" },
-]
-
-[[package]]
-name = "sphinx-last-updated-by-git"
-version = "0.3.8"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "sphinx" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/03/fd/de1685b6dab173dff31da24e0d3b29f02873fc24a1cdbb7678721ddc8581/sphinx_last_updated_by_git-0.3.8.tar.gz", hash = "sha256:c145011f4609d841805b69a9300099fc02fed8f5bb9e5bcef77d97aea97b7761", size = 10785, upload-time = "2024-08-11T07:15:54.601Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e1/fb/e496f16fa11fbe2dbdd0b5e306ede153dfed050aae4766fc89d500720dc7/sphinx_last_updated_by_git-0.3.8-py3-none-any.whl", hash = "sha256:6382c8285ac1f222483a58569b78c0371af5e55f7fbf9c01e5e8a72d6fdfa499", size = 8580, upload-time = "2024-08-11T07:15:53.244Z" },
-]
-
-[[package]]
-name = "sphinx-sitemap"
-version = "2.9.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "sphinx-last-updated-by-git" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/61/17/56fe0f65e3567f829b2b4153a622be1d4b222b781e0d90d7db5a7738f30f/sphinx_sitemap-2.9.0.tar.gz", hash = "sha256:70f97bcdf444e3d68e118355cf82a1f54c4d3c03d651cd17fe87398b26e25e21", size = 6978, upload-time = "2025-10-06T00:24:00.036Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/94/3c57e8b1985e755c48972e2ecd59526d4bf0b52a1fe805bc52a8e98cb92d/sphinx_sitemap-2.9.0-py3-none-any.whl", hash = "sha256:f1f1d3a9ad012ba17a7ef0b560d303bff2d0db26647567d6e810bcc754466664", size = 6218, upload-time = "2025-10-06T00:23:58.778Z" },
 ]
 
 [[package]]

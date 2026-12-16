@@ -60,7 +60,6 @@ dev = [
 ]
 docs = [
   "Sphinx~=9.0.4",
-  "sphinx-sitemap~=2.9.0",
   "sphinxemoji~=0.3.2",
   "furo>=2025.12.19",
 ]
