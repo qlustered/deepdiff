@@ -303,7 +303,9 @@ htmlhelp_basename = 'DeepDiffdoc'
 
 # Sitemap settings:
 
-html_baseurl = f'https://zepworks.com/deepdiff/{DOC_VERSION}'
+# Keep the trailing slash: sphinx-sitemap concatenates html_baseurl + page link
+# (its own rstrip("/") + "/" normalization discards the result, at least in 2.9.0).
+html_baseurl = f'https://zepworks.com/deepdiff/{DOC_VERSION}/'
 sitemap_url_scheme = "{link}"
 
 # -- Options for LaTeX output ---------------------------------------------
