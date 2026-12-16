@@ -2,6 +2,7 @@
 import pytest
 import ipaddress
 import logging
+from types import MappingProxyType
 from typing import Union
 from deepdiff import DeepSearch, grep
 from datetime import datetime
@@ -117,6 +118,14 @@ class TestDeepSearch:
         }
         ds = DeepSearch(obj, item, verbose_level=1)
         assert ds == result
+
+    def test_read_only_mapping(self):
+        obj = MappingProxyType({"somewhere": "around", "places": ["somewhere"]})
+        result = {
+            "matched_paths": {"root['somewhere']": "around"},
+            "matched_values": {"root['places'][0]": "somewhere"},
+        }
+        assert DeepSearch(obj, item, verbose_level=2) == result
 
     def test_string_in_dictionary_case_insensitive(self):
         obj = {"long": "Somewhere over there!", "string": 2, 0: 0, "SOMEWHERE": "around"}

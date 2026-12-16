@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 import re
-from collections.abc import MutableMapping, Iterable
+from collections.abc import Mapping, Iterable
 from typing import Any, Dict, FrozenSet, List, Pattern, Set, Union, Tuple
 from deepdiff.helper import SetOrdered
 import logging
@@ -207,7 +207,7 @@ class DeepSearch(Dict[str, Union[Dict[str, Any], SetOrdered, List[str]]]):
         return skip
 
     def __search_dict(self,
-                      obj: Union[Dict[Any, Any], MutableMapping[Any, Any]],
+                      obj: Mapping[Any, Any],
                       item: Any,
                       parent: str,
                       parents_ids: FrozenSet[int] = frozenset(),
@@ -334,7 +334,7 @@ class DeepSearch(Dict[str, Union[Dict[str, Any], SetOrdered, List[str]]]):
         elif isinstance(obj, numbers):
             self.__search_numbers(obj, item, parent)
 
-        elif isinstance(obj, MutableMapping):
+        elif isinstance(obj, Mapping):
             self.__search_dict(obj, item, parent, parents_ids)
 
         elif isinstance(obj, tuple):
