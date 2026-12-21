@@ -1563,29 +1563,35 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         most_in_common_pairs = defaultdict(defaultdict_orderedset)
         pairs = dict_()
 
-        pre_calced_distances = None
-        if hashes_added and hashes_removed and np and len(hashes_added) > 1 and len(hashes_removed) > 1:
-            # pre-calculates distances ONLY for 1D arrays whether an _original_type
-            # was explicitly passed or a homogeneous array is detected.
-            # Numpy is needed for this optimization.
-            pre_calced_distances = self._precalculate_numpy_arrays_distance(
-                hashes_added, hashes_removed, t1_hashtable, t2_hashtable, _original_type)
-
-        if hashes_added and hashes_removed \
-                and self.iterable_compare_func \
-                and len(hashes_added) > 0 and len(hashes_removed) > 0:
+        pre_calced_distances = numpy_rows = None
+        if hashes_added and hashes_removed and self.iterable_compare_func:
             pre_calced_distances = self._precalculate_distance_by_custom_compare_func(
                 hashes_added, hashes_removed, t1_hashtable, t2_hashtable, _original_type)
+        elif np and len(hashes_added) > 1 and len(hashes_removed) > 1:
+            numpy_rows = self._numpy_distance_rows(
+                hashes_added, hashes_removed, t1_hashtable, t2_hashtable, _original_type)
 
-        # Optionally precompute non-cached distances in worker processes.
-        # Returns a dict keyed by (added_hash, removed_hash). Pair selection
-        # below stays serial and walks the same nested loop order, so the
-        # public output is independent of worker completion order.
-        parallel_distances = self._maybe_compute_pair_distances_parallel(
-            hashes_added, hashes_removed, t1_hashtable, t2_hashtable,
-            parents_ids, _original_type, pre_calced_distances)
+        if numpy_rows is not None:
+            removed = list(hashes_removed)
+        else:
+            # Optionally precompute non-cached distances in worker processes.
+            # Returns a dict keyed by (added_hash, removed_hash). Pair selection
+            # below stays serial and walks the same nested loop order, so the
+            # public output is independent of worker completion order.
+            parallel_distances = self._maybe_compute_pair_distances_parallel(
+                hashes_added, hashes_removed, t1_hashtable, t2_hashtable,
+                parents_ids, _original_type, pre_calced_distances)
 
         for added_hash in hashes_added:
+            if numpy_rows is not None:
+                row = next(numpy_rows)
+                # Keep the serial loop's order and its treatment of NaN at the cutoff.
+                for index in np.flatnonzero(~(row >= self.cutoff_distance_for_pairs)):
+                    removed_hash = removed[index]
+                    if id(t1_hashtable[removed_hash].item) not in parents_ids:
+                        most_in_common_pairs[added_hash][row[index]].add(removed_hash)
+                continue
+
             for removed_hash in hashes_removed:
                 added_hash_obj = t2_hashtable[added_hash]
                 removed_hash_obj = t1_hashtable[removed_hash]

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Callable, Protocol, Any, Union, Optional
 from deepdiff.deephash import DeepHash
 from deepdiff.helper import (
     DELTA_VIEW, numbers, strings, add_to_frozen_set, not_found, only_numbers, np, np_float64, time_to_seconds,
-    cartesian_product_numpy, np_ndarray, np_array_factory, get_homogeneous_numpy_compatible_type_of_seq, dict_,
+    np_ndarray, np_array_factory, get_homogeneous_numpy_compatible_type_of_seq, dict_,
     CannotCompare, NumberType)
 from collections.abc import Mapping, Iterable
 
@@ -126,14 +126,13 @@ class DistanceMixin:
 
         return pre_calced_distances
 
-    def _precalculate_numpy_arrays_distance(
+    def _numpy_distance_rows(
             self: "DistanceProtocol", hashes_added, hashes_removed, t1_hashtable, t2_hashtable, _original_type):
 
         # We only want to deal with 1D arrays.
         if isinstance(t2_hashtable[next(iter(hashes_added))].item, (np_ndarray, list)):
             return
 
-        pre_calced_distances = dict_()
         added = [t2_hashtable[k].item for k in hashes_added]
         removed = [t1_hashtable[k].item for k in hashes_removed]
 
@@ -148,23 +147,19 @@ class DistanceMixin:
         added = np_array_factory(added, dtype=_original_type)
         removed = np_array_factory(removed, dtype=_original_type)
 
-        pairs = cartesian_product_numpy(added, removed)
+        def rows():
+            # Broadcast against the removals in blocks. Batch short rows together
+            # while keeping the temporary arrays linear in the input sizes.
+            block_size = max(1, len(added) // len(removed))
+            for start in range(0, len(added), block_size):
+                yield from _get_numpy_array_distance(
+                    added[start:start + block_size, None], removed,
+                    max_=self.cutoff_distance_for_pairs,
+                    use_log_scale=self.use_log_scale,
+                    log_scale_similarity_threshold=self.log_scale_similarity_threshold,
+                )
 
-        pairs_transposed = pairs.T
-
-        distances = _get_numpy_array_distance(
-            pairs_transposed[0], pairs_transposed[1],
-            max_=self.cutoff_distance_for_pairs,
-            use_log_scale=self.use_log_scale,
-            log_scale_similarity_threshold=self.log_scale_similarity_threshold,
-        )
-
-        i = 0
-        for added_hash in hashes_added:
-            for removed_hash in hashes_removed:
-                pre_calced_distances["{}--{}".format(added_hash, removed_hash)] = distances[i]
-                i += 1
-        return pre_calced_distances
+        return rows()
 
 
 def _get_item_length(item, parents_ids=frozenset([])):

@@ -174,3 +174,28 @@ class TestNumpy:
     def test_numpy(self, test_name, t1, t2, deepdiff_kwargs, expected_result):
         diff = DeepDiff(t1, t2, **deepdiff_kwargs)
         assert expected_result == diff, f"test_numpy {test_name} failed."
+
+    def test_ignore_order_rectangular_distances(self):
+        # Five additions and two removals exercise a partial final block and crossed indexes.
+        t1 = np.array([10., -1., 2., 3., 4., 5., 6., 7., 8., 9.])
+        t2 = np.array([-1.1, 10.1, 2., 3., 4., 5., 6., 7., 8., 9., -30., -31., -32.])
+        assert DeepDiff(t1, t2, ignore_order=True, verbose_level=2) == {
+            'values_changed': {
+                'root[0]': {'old_value': 10., 'new_value': 10.1, 'new_path': 'root[1]'},
+                'root[1]': {'old_value': -1., 'new_value': -1.1, 'new_path': 'root[0]'},
+            },
+            'iterable_item_added': {'root[10]': -30., 'root[11]': -31., 'root[12]': -32.},
+        }
+
+    def test_ignore_order_custom_comparison_skips_numeric_distances(self):
+        def same_letter(x, y):
+            return x.lower() == y.lower()
+
+        t1 = np.array(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+        t2 = np.array(['B', 'A', 'c', 'd', 'e', 'f', 'g'])
+        assert DeepDiff(t1, t2, ignore_order=True, iterable_compare_func=same_letter) == {
+            'values_changed': {
+                'root[0]': {'old_value': 'a', 'new_value': 'A'},
+                'root[1]': {'old_value': 'b', 'new_value': 'B'},
+            },
+        }
