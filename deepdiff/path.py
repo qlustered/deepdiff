@@ -57,7 +57,7 @@ def _add_to_elements(elements, elem, inside):
             elements.append((SINGLE_WILDCARD if elem == '*' else MULTI_WILDCARD, action))
             return
         remove_quotes = False
-        if '𝆺𝅥𝅯' in elem or '\\' in elem:
+        if ('𝆺𝅥𝅯' in elem or '\\' in elem) and not elem.startswith('('):
             remove_quotes = True
         else:
             try:
@@ -95,9 +95,17 @@ def _path_to_elements(path, root_element=DEFAULT_FIRST_ELEMENT):
     path = path[4:]  # removing "root from the beginning"
     brackets = []
     inside_quotes = False
+    escaped = False
     quote_used = ''
     for char in path:
-        if prev_char == '𝆺𝅥𝅯':
+        if escaped:
+            elem += char
+            escaped = False
+        elif inside_quotes and elem.startswith('(') and char == '\\':
+            # Tuple keys use repr(), including Python string escapes.
+            elem += char
+            escaped = True
+        elif prev_char == '𝆺𝅥𝅯' and not elem.startswith('('):
             elem += char
         elif char in {'"', "'"}:
             elem += char
@@ -106,7 +114,7 @@ def _path_to_elements(path, root_element=DEFAULT_FIRST_ELEMENT):
                 inside_quotes = not inside_quotes
                 if inside_quotes:
                     quote_used = char
-                else:
+                elif not elem.startswith('('):
                     _add_to_elements(elements, elem, inside)
                     elem = ''
                     quote_used = ''
