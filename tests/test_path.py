@@ -45,6 +45,15 @@ def test_get_item(obj, path, expected):
     assert expected == result
 
 
+@pytest.mark.parametrize("root", ["x", "payload"])
+def test_parse_path_custom_root(root):
+    path = f"{root}[0]['title']"
+    assert parse_path(path, root_element=root) == [0, 'title']
+    assert parse_path(path, root_element=root, include_actions=True) == [
+        {'element': 0, 'action': 'GET'}, {'element': 'title', 'action': 'GET'}
+    ]
+
+
 def test_parse_path():
     result = parse_path("root[1][2]['age']")
     assert [1, 2, 'age'] == result
