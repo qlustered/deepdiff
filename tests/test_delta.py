@@ -1810,6 +1810,17 @@ class TestDeltaOther:
 
         assert DELTA_IGNORE_ORDER_NEEDS_REPETITION_REPORT == str(excinfo.value)
 
+    @pytest.mark.parametrize('t1, t2', [
+        ({None: 1, 'a': 2}, {'a': 2}),
+        ({'a': {None: 1}}, {'a': {}}),
+        ([{None: 1, 'b': 2}], [{'b': 2}]),
+    ])
+    def test_remove_none_key(self, t1, t2):
+        assert t2 == t1 + Delta(DeepDiff(t1, t2), raise_errors=True)
+
+        delta = Delta(DeepDiff(t2, t1), bidirectional=True, raise_errors=True)
+        assert t2 == t1 - delta
+
     def test_none_in_delta_object(self):
         t1 = {"a": None}
         t2 = {"a": 1}
