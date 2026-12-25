@@ -890,6 +890,74 @@ class TestDeepHashPrep:
         t1_hash = DeepHashPrep(t1, ignore_numeric_type_changes=True)
         assert t1_hash[t1] == 'ndarray:ndarray:number:1.000000000000,number:2.000000000000'
 
+    def test_hash_numpy_0d_array(self):
+        t1 = np.array(2, np.int8)
+        t2 = np.array(2, np.int8)
+        t3 = np.array(3, np.int8)
+        t_1d = np.array([2], np.int8)
+        t_int64 = np.array(2, np.int64)
+
+        assert DeepHashPrep(t1)[t1] == 'ndarray():int8:2'
+        assert DeepHash(t1)[t1] == DeepHash(t2)[t2]
+        assert t1 in DeepHash(t1)
+        assert DeepHash(t1)[t1] != DeepHash(t3)[t3]
+        assert DeepHash(t1)[t1] != DeepHash(t_1d)[t_1d]
+        assert DeepHashPrep(t1)[t1] != DeepHashPrep(t_1d)[t_1d]
+        assert DeepHash(t1)[t1] != DeepHash(np.int8(2))[np.int8(2)]
+        assert DeepHash(t1)[t1] != DeepHash(2)[2]
+        assert DeepHash(t1)[t1] != DeepHash(t_int64)[t_int64]
+
+        t1_ign = DeepHashPrep(t1, ignore_numeric_type_changes=True)
+        t64_ign = DeepHashPrep(t_int64, ignore_numeric_type_changes=True)
+        assert t1_ign[t1] == 'ndarray():number:2.000000000000'
+        assert t1_ign[t1] == t64_ign[t_int64]
+
+    def test_hash_numpy_0d_array_types_and_options(self):
+        f1 = np.array(1.234)
+        f2 = np.array(1.2349)
+        assert DeepHash(f1, significant_digits=2)[f1] == DeepHash(f2, significant_digits=2)[f2]
+
+        b_true = np.array(True)
+        b_false = np.array(False)
+        assert DeepHash(b_true)[b_true] != DeepHash(b_false)[b_false]
+        assert DeepHash(b_true)[b_true] != DeepHash(np.array(1))[np.array(1)]
+
+        s1 = np.array("Hello")
+        s2 = np.array("hello")
+        assert DeepHash(s1)[s1] != DeepHash(s2)[s2]
+        assert DeepHash(s1, ignore_string_case=True)[s1] == DeepHash(s2, ignore_string_case=True)[s2]
+
+        raw = np.array(b"abc")
+        assert DeepHashPrep(raw)[raw] == 'ndarray():bytes_:abc'
+
+        dt = np.array(np.datetime64("2025-01-01"))
+        assert DeepHashPrep(dt)[dt] == 'ndarray():datetime:2025-01-01'
+
+        obj_dict = np.array({"a": 1}, dtype=object)
+        obj_dict_same = np.array({"a": 1}, dtype=object)
+        obj_none = np.array(None, dtype=object)
+        assert DeepHash(obj_dict)[obj_dict] == DeepHash(obj_dict_same)[obj_dict_same]
+        assert DeepHash(obj_dict)[obj_dict] != DeepHash(obj_none)[obj_none]
+
+        cyclic = np.empty((), dtype=object)
+        cyclic[()] = cyclic
+        assert DeepHashPrep(cyclic)[cyclic] == 'ndarray():'
+
+        arr = np.array(2, np.int64)
+        assert DeepHashPrep(arr, exclude_types=[np.int64])[arr] == 'ndarray():'
+        assert DeepHash(arr, exclude_types=[np.ndarray]).get(arr) is None
+
+        d1 = {'a': np.array(1), 'b': np.array(2)}
+        d2 = {'a': np.array(1), 'b': np.array(99)}
+        assert DeepHash(d1, exclude_paths="root['b']")[d1] == DeepHash(d2, exclude_paths="root['b']")[d2]
+        assert DeepHash(d1, include_paths="root['a']")[d1] == DeepHash(d2, include_paths="root['a']")[d2]
+
+    def test_hash_numpy_0d_array_in_ignore_order_diff(self):
+        assert DeepDiff([np.array(1), np.array(2)], [np.array(2), np.array(1)], ignore_order=True) == {}
+        t1 = [{"x": np.array(1)}, {"x": np.array(2)}]
+        t2 = [{"x": np.array(2)}, {"x": np.array(1)}]
+        assert DeepDiff(t1, t2, ignore_order=True) == {}
+
     def test_hash_numpy_array2_multi_dimensional_can_not_retrieve_individual_array_item_hashes(self):
         """
         This is a very interesting case. When DeepHash extracts t1[0] to create a hash for it,

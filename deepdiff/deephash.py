@@ -16,7 +16,7 @@ from deepdiff.helper import (strings, numbers, only_numbers, times, unprocessed,
                              number_to_string, datetime_normalize, KEY_TO_VAL_STR,
                              get_truncate_datetime, dict_, add_root_to_paths, PydanticBaseModel,
                              separate_wildcard_and_exact_paths,
-                             SetOrdered)
+                             SetOrdered, np_ndarray)
 
 from deepdiff.base import Base
 
@@ -571,6 +571,19 @@ class DeepHash(Base):
 
         return result, counts
 
+    def _prep_0d_ndarray(self, obj: Any, parent: str, parents_ids: frozenset = EMPTY_FROZENSET) -> HashTuple:
+        item = obj[()]
+        counts = 1
+        hashed = ''
+        if not self._skip_this(item, parent=parent):
+            item_id = get_id(item)
+            if not (parents_ids and item_id in parents_ids):
+                parents_ids_added = add_to_frozen_set(parents_ids, item_id)
+                hashed, count = self._hash(item, parent=parent, parents_ids=parents_ids_added)
+                counts += count
+        result = KEY_TO_VAL_STR.format("{}()".format(type(obj).__name__), hashed)
+        return result, counts
+
     def _prep_bool(self, obj: bool) -> BoolObj:
         return BoolObj.TRUE if obj else BoolObj.FALSE
 
@@ -711,6 +724,9 @@ class DeepHash(Base):
                 yield from list(obj.schema.items())  # type: ignore
                 yield from obj.rows()  # type: ignore
             result, counts = self._prep_iterable(obj=gen(), parent=parent, parents_ids=parents_ids)
+
+        elif isinstance(obj, np_ndarray) and obj.ndim == 0:  # type: ignore
+            result, counts = self._prep_0d_ndarray(obj=obj, parent=parent, parents_ids=parents_ids)
 
         elif isinstance(obj, Iterable):
             result, counts = self._prep_iterable(obj=obj, parent=parent, parents_ids=parents_ids)
