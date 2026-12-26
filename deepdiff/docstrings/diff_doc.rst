@@ -197,7 +197,7 @@ significant_digits : int >= 0, default=None
     :ref:`significant_digits_label` defines the number of digits AFTER the decimal point to be used in the comparison. However you can override that by setting the number_format_notation="e" which will make it mean the digits in scientific notation.
 
 truncate_datetime: string, default = None
-    :ref:`truncate_datetime_label` can take value one of 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
+    :ref:`truncate_datetime_label` can take value one of 'millisecond', 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
 
 threshold_to_diff_deeper: float, default = 0.33
     :ref:`threshold_to_diff_deeper_label` is a number between 0 and 1. When comparing dictionaries that have a small intersection of keys, we will report the dictionary as a new_value instead of reporting individual keys changed. If you set it to zero, you get the same results as DeepDiff 7.0.1 and earlier, which means this feature is disabled. The new default is 0.33 which means if less that one third of keys between dictionaries intersect, report it as a new object.

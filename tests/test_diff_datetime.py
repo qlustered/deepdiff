@@ -125,6 +125,19 @@ class TestDiffDatetime:
         assert not DeepDiff(d1, d2, ignore_order=True)
         assert not DeepDiff(d1, d2, truncate_datetime='second')
 
+    @pytest.mark.parametrize('value', [
+        datetime(2024, 5, 6, 7, 8, 9, 123999),
+        time(7, 8, 9, 123999),
+    ])
+    def test_truncate_datetime_millisecond(self, value):
+        stored = value.replace(microsecond=123000)
+        next_ms = value.replace(microsecond=124000)
+        assert DeepDiff(value, stored)
+        assert not DeepDiff(value, stored, truncate_datetime='millisecond')
+        assert DeepDiff(value, next_ms, truncate_datetime='millisecond')
+        hashes = DeepHash([value, stored, next_ms], truncate_datetime='millisecond')
+        assert hashes[value] == hashes[stored] != hashes[next_ms]
+
     def test_truncate_datetime_with_timedelta(self):
         """truncate_datetime must not crash on timedelta (no .replace())."""
         for truncate_datetime in ('second', 'minute', 'hour', 'day'):

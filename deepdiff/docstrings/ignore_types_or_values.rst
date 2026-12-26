@@ -407,7 +407,7 @@ Truncate Datetime
 -----------------
 
 truncate_datetime: string, default = None
-    truncate_datetime can take value one of 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
+    truncate_datetime can take value one of 'millisecond', 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
 
     >>> import datetime
     >>> from deepdiff import DeepDiff
