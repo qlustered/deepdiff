@@ -5,7 +5,7 @@ from deepdiff.deephash import DeepHash
 from deepdiff.helper import (
     DELTA_VIEW, numbers, strings, add_to_frozen_set, not_found, only_numbers, np, np_float64, time_to_seconds,
     cartesian_product_numpy, np_ndarray, np_array_factory, get_homogeneous_numpy_compatible_type_of_seq, dict_,
-    CannotCompare, NumberType)
+    CannotCompare, NumberType, has_timezone)
 from collections.abc import Mapping, Iterable
 
 if TYPE_CHECKING:
@@ -318,8 +318,16 @@ def _get_numpy_array_distance(num1, num2, max_: float=1, use_log_scale=False, lo
     return distance_array
 
 
+def _datetime_to_timestamp(obj):
+    # Naive datetimes are considered to be in UTC, the default of default_timezone. Calling timestamp()
+    # on them would use the local timezone, and raises an OSError on Windows for dates before 1970.
+    if not has_timezone(obj):
+        obj = obj.replace(tzinfo=datetime.timezone.utc)
+    return obj.timestamp()
+
+
 def _get_datetime_distance(date1, date2, max_, use_log_scale, log_scale_similarity_threshold):
-    return _get_numbers_distance(date1.timestamp(), date2.timestamp(), max_)
+    return _get_numbers_distance(_datetime_to_timestamp(date1), _datetime_to_timestamp(date2), max_)
 
 
 def _get_date_distance(date1, date2, max_, use_log_scale, log_scale_similarity_threshold):

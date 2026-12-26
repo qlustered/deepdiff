@@ -219,6 +219,22 @@ class TestDeepDistance:
         result = get_numeric_types_distance(num1, num2, max_)
         assert abs(expected - result) < 0.0001
 
+    def test_datetime_distance_before_1970(self):
+        # On Windows, calling timestamp() on naive datetimes before 1970 raises an OSError.
+        old, new = datetime.datetime(1960, 5, 17), datetime.datetime(1961, 5, 18)
+        utc = datetime.timezone.utc
+        expected = get_numeric_types_distance(old.replace(tzinfo=utc), new.replace(tzinfo=utc), 1)
+        assert 0 < expected < 1
+        assert expected == get_numeric_types_distance(old, new, 1)
+
+    def test_ignore_order_with_datetimes_before_1970(self):
+        unchanged = datetime.datetime(1990, 1, 1)
+        t1 = [datetime.datetime(1960, 5, 17), unchanged]
+        t2 = [unchanged, datetime.datetime(1961, 5, 18)]
+        diff = DeepDiff(t1, t2, ignore_order=True)
+        assert {'values_changed'} == set(diff)
+        assert 1 == len(diff['values_changed'])
+
     def test_get_rough_length_after_cache_purge(self):
         diff = DeepDiff([1], ['a'])
         with pytest.raises(RuntimeError) as excinfo:
