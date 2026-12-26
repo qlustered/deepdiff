@@ -695,7 +695,12 @@ def datetime_normalize(
     # date has no time component, and other types (e.g. timedelta) do not
     # support .replace() with time fields, so truncation skips them.
     if truncate_datetime and isinstance(obj, (datetime.datetime, datetime.time)):
-        if truncate_datetime == 'second':
+        if truncate_datetime == 'millisecond':
+            milliseconds = obj.microsecond // 1000
+            if isinstance(obj, datetime.time):
+                return time_to_seconds(obj) + milliseconds / 1000
+            obj = obj.replace(microsecond=milliseconds * 1000)
+        elif truncate_datetime == 'second':
             obj = obj.replace(microsecond=0)
         elif truncate_datetime == 'minute':
             obj = obj.replace(second=0, microsecond=0)
@@ -731,8 +736,8 @@ def get_truncate_datetime(truncate_datetime: Union[str, None]) -> Union[str, Non
     """
     Validates truncate_datetime value
     """
-    if truncate_datetime not in {None, 'second', 'minute', 'hour', 'day'}:
-        raise ValueError("truncate_datetime must be second, minute, hour or day")
+    if truncate_datetime not in {None, 'millisecond', 'second', 'minute', 'hour', 'day'}:
+        raise ValueError("truncate_datetime must be millisecond, second, minute, hour or day")
     return truncate_datetime
 
 

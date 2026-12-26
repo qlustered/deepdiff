@@ -150,7 +150,7 @@ significant_digits : int >= 0, default=None
     When you set the number_format_notation="e", we use "{:.Xe}".format(Your Number) where X=significant_digits.
 
 truncate_datetime: string, default = None
-    Can take value one of 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
+    Can take value one of 'millisecond', 'second', 'minute', 'hour', 'day' and truncate with this value datetime objects before hashing it
 
 
 
