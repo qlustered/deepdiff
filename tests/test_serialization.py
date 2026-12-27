@@ -558,6 +558,31 @@ class TestDeepDiffPretty:
         else:
             assert value == back, f"test_json_dumps_and_loads test #{test_num} failed"
 
+    # orjson serializes date and time natively, so force the builtin json to cover installs without orjson.
+    @pytest.mark.parametrize('value, expected', [
+        (datetime.date(2024, 1, 2), '2024-01-02'),
+        (datetime.time(1, 2, 3), '01:02:03'),
+        (datetime.time(1, 2, 3, 10000), '01:02:03.010000'),
+    ])
+    def test_date_and_time_serialization_builtin_json(self, value, expected):
+        assert json_dumps(value, force_use_builtin_json=True) == f'"{expected}"'
+
+    def test_date_and_time_to_json_builtin_json(self):
+        t1 = {'date': datetime.date(2024, 1, 2), 'time': datetime.time(1, 2)}
+        t2 = {'date': datetime.date(2024, 1, 3), 'time': datetime.time(1, 3)}
+        jsoned = DeepDiff(t1, t2).to_json(force_use_builtin_json=True)
+        assert json.loads(jsoned) == {'values_changed': {
+            "root['date']": {'new_value': '2024-01-03', 'old_value': '2024-01-02'},
+            "root['time']": {'new_value': '01:03:00', 'old_value': '01:02:00'},
+        }}
+
+    def test_default_mapping_for_date_subclass(self):
+        class CustomDate(datetime.date):
+            pass
+
+        serialized = json_dumps(CustomDate(2024, 1, 2), default_mapping={CustomDate: lambda x: 'custom'})
+        assert serialized == '"custom"'
+
     def test_namedtuple_seriazliation(self):
         op_code = Opcode(tag="replace", t1_from_index=0, t1_to_index=1, t2_from_index=10, t2_to_index=20)
         serialized = json_dumps(op_code)
