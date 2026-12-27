@@ -707,6 +707,9 @@ def json_convertor_default(default_mapping=None):
         for original_type, convert_to in _convertor_mapping.items():
             if isinstance(obj, original_type):
                 return convert_to(obj)
+        # Not in JSON_CONVERTOR, so that a default_mapping entry for a subclass of these still wins
+        if isinstance(obj, (datetime.date, datetime.time)):
+            return obj.isoformat()
         # This is to handle reverse() which creates a generator of type list_reverseiterator
         if obj.__class__.__name__ == 'list_reverseiterator':
             return list(copy(obj))
