@@ -321,6 +321,15 @@ class Delta:
         # else:
         obj = to_type(obj)
 
+        if isinstance(parent, tuple) and not hasattr(parent, '_fields'):
+            # The parent is a tuple too, so it has to be made mutable first, and so on up the path.
+            details = self._get_elements_and_details(elements[:-1])
+            if details:
+                parent_elements, grandparent, elem, action, parent, _, _ = details
+                parent = self._coerce_obj(
+                    grandparent, parent, path, elem, action, parent_elements,
+                    to_type=list, from_type=tuple)
+
         if parent:
             # Making sure that the object is re-instated inside the parent especially if it was immutable
             # and we had to turn it into a mutable one. In such cases the object has a new id.
@@ -376,18 +385,13 @@ class Delta:
         """
         Delete the element value on an object and if necessary convert the object to the proper mutable type
         """
-        obj_is_new = False
         if isinstance(obj, tuple):
             # convert this object back to a tuple later
-            self.post_process_paths_to_convert[elements[:-1]] = {'old_type': list, 'new_type': tuple}
-            obj = list(obj)
-            obj_is_new = True
+            obj = self._coerce_obj(
+                parent, obj, path, parent_to_obj_elem,
+                parent_to_obj_action, elements,
+                to_type=list, from_type=tuple)
         self._simple_delete_elem(obj=obj, path_for_err_reporting=path, elem=elem, action=action)
-        if obj_is_new and parent:
-            # Making sure that the object is re-instated inside the parent especially if it was immutable
-            # and we had to turn it into a mutable one. In such cases the object has a new id.
-            self._simple_set_elem_value(obj=parent, path_for_err_reporting=path, elem=parent_to_obj_elem,
-                                        value=obj, action=parent_to_obj_action)
 
     def _do_iterable_item_added(self):
         iterable_item_added = dict(self.diff.get('iterable_item_added', {}))
@@ -505,7 +509,10 @@ class Delta:
         if self.post_process_paths_to_convert:
             # Example: We had converted some object to be mutable and now we are converting them back to be immutable.
             # We don't need to check the change because it is not really a change that was part of the original diff.
-            self._do_values_or_type_changed(self.post_process_paths_to_convert, is_type_change=True, verify_changes=False)
+            # Deepest first: once a container is immutable again, nothing inside it can be replaced.
+            paths = sorted(self.post_process_paths_to_convert.items(),
+                           key=lambda item: len(_path_to_elements(item[0])), reverse=True)
+            self._do_values_or_type_changed(dict(paths), is_type_change=True, verify_changes=False)
 
     def _do_pre_process(self):
         if self._numpy_paths and ('iterable_item_added' in self.diff or 'iterable_item_removed' in self.diff):
