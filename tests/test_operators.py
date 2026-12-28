@@ -426,3 +426,20 @@ class TestOperators:
         diff3 = DeepDiff(deepcopy(d1), deepcopy(d2), ignore_order=True, custom_operators=[RemoveGUIDsOperatorIgnoreOrderReady(types=[str])])
         assert not diff3, "We shouldn't have a diff because we have normalized the string values to be all the same vlues."
 
+
+def test_custom_operator_not_applied_to_excluded_path():
+    seen = []
+
+    class RecordingOperator(BaseOperator):
+        def give_up_diffing(self, level, diff_instance):
+            seen.append(level.path())
+            return True
+
+    diff = DeepDiff(
+        {"keep": 1, "skip": 1},
+        {"keep": 2, "skip": 2},
+        exclude_paths=["root['skip']"],
+        custom_operators=[RecordingOperator([r"^root\[.*\]$"])],
+    )
+    assert seen == ["root['keep']"]
+    assert diff == {}
