@@ -18,7 +18,7 @@ from deepdiff.helper import pypy3, py_current_version, np_ndarray, Opcode, SetOr
 from deepdiff.serialization import (
     pickle_load, pickle_dump, ForbiddenModule, ModuleNotFoundError,
     MODULE_NOT_FOUND_MSG, FORBIDDEN_MODULE_MSG, pretty_print_diff,
-    load_path_content, UnsupportedFormatErr, json_dumps, json_loads)
+    load_path_content, UnsupportedFormatErr, json_convertor_default, json_dumps, json_loads)
 from conftest import FIXTURES_DIR
 from tests import PicklableClass
 
@@ -63,6 +63,21 @@ class TestSerialization:
         assert str(excinfo.value).startswith("orjson does not accept the sort_keys parameter.")
         jsoned = ddiff.to_json(sort_keys=True, force_use_builtin_json=True)
         assert "world" in jsoned
+
+    @pytest.mark.parametrize('view, added', [
+        ('text', ["root['stock']"]),
+        ('tree', {"root['stock']": 3}),
+    ])
+    def test_serialize_diff_inside_dict(self, view, added):
+        diff = DeepDiff({'price': 10}, {'price': 12, 'stock': 3}, view=view)
+        report = {'diff': diff.to_dict()}
+        expected = {'diff': {
+            'dictionary_item_added': added,
+            'values_changed': {"root['price']": {'old_value': 10, 'new_value': 12}},
+        }}
+        assert json.loads(json_dumps(report)) == expected
+        assert json.loads(json_dumps(report, force_use_builtin_json=True)) == expected
+        assert json.loads(json.dumps(report, default=json_convertor_default())) == expected
 
     def test_deserialization(self):
         ddiff = DeepDiff(t1, t2)

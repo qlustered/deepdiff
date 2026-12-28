@@ -97,6 +97,33 @@ Example 2:
     '{"type_changes": {"root[4][\'b\']": {"old_type": "list", "new_type": "str", "old_value": [1, 2, 3], "new_value": "world\\n\\n\\nEnd"}}}'
 
 
+Include a diff in a larger JSON document
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``to_dict()`` to get the text view, then serialize the whole document with
+``deepdiff.serialization.json_dumps()``. This keeps the diff as a nested JSON
+object. Calling ``to_json()`` first would embed a JSON string instead.
+
+    >>> import json
+    >>> from deepdiff import DeepDiff
+    >>> from deepdiff.serialization import json_dumps
+    >>> diff = DeepDiff({'price': 10}, {'price': 12, 'stock': 3})
+    >>> report = {'diff': diff.to_dict()}
+    >>> encoded = json_dumps(report)
+    >>> json.loads(encoded)['diff']['dictionary_item_added']
+    ["root['stock']"]
+
+Python's JSON encoder treats ``DeepDiff`` as a dictionary, so it skips
+``JSONEncoder.default()`` for the diff itself. It calls the hook for unsupported
+values inside the diff, such as the ordered set of added paths. If you use
+``json.dumps()``, you can pass DeepDiff's converter directly.
+
+    >>> from deepdiff.serialization import json_convertor_default
+    >>> encoded = json.dumps(report, default=json_convertor_default())
+    >>> json.loads(encoded)['diff']['values_changed']["root['price']"]['new_value']
+    12
+
+
 .. _to_json_pickle_label:
 
 To Json Pickle
