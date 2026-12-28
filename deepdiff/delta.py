@@ -486,6 +486,11 @@ class Delta:
 
             # Insert is only true for iterables, make sure it is a valid index.
             if(insert and elem < len(obj)):  # type: ignore
+                if isinstance(obj, tuple):
+                    obj = self._coerce_obj(
+                        parent, obj, path, parent_to_obj_elem,
+                        parent_to_obj_action, elements,
+                        to_type=list, from_type=tuple)
                 obj.insert(elem, None)  # type: ignore
 
             self._set_new_value(parent, parent_to_obj_elem, parent_to_obj_action,
@@ -748,8 +753,12 @@ class Delta:
             new_value = getattr(obj, func)(value)
             set_parent = self.get_nested_obj(obj=self, elements=elements[:-1])
             replace = getattr(set_parent, '_replace', None)
-            if hasattr(set_parent, '_fields') and callable(replace):
-                new_parent = replace(**{elem: new_value})
+            is_namedtuple = hasattr(set_parent, '_fields') and callable(replace)
+            if is_namedtuple or (isinstance(set_parent, tuple) and action == GET):
+                if is_namedtuple:
+                    new_parent = replace(**{elem: new_value})  # type: ignore
+                else:
+                    new_parent = set_parent[:elem] + (new_value,) + set_parent[elem + 1:]
                 if parent is None:
                     self.root = new_parent
                 else:

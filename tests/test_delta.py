@@ -3058,3 +3058,21 @@ class TestDeltaCompareFunc:
         assert [item for item in result if "id" not in item] == [], \
             "Phantom entries (dicts missing 'id') found in result"
         assert result == t2
+
+
+@pytest.mark.parametrize('t1, t2', [
+    ((1, 3), (1, 2, 3)),
+    ((2,), ('root', 2)),
+    ({'k': (1, 2)}, {'k': (0, 1, 2)}),
+])
+def test_delta_insert_into_tuple(t1, t2):
+    assert t1 + Delta(DeepDiff(t1, t2), raise_errors=True) == t2
+
+
+@pytest.mark.parametrize('t1, t2', [
+    (({1},), ({1, 2},)),
+    ({'k': ({'a'}, 1)}, {'k': (set(), 1)}),
+    ([(frozenset([1]),)], [(frozenset([2]),)]),
+])
+def test_delta_set_inside_tuple(t1, t2):
+    assert t1 + Delta(DeepDiff(t1, t2), raise_errors=True) == t2
