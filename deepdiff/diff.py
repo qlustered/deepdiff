@@ -2189,7 +2189,7 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         if self._count_diff() is StopIteration:
             return
 
-        if self._use_custom_operator(level):
+        if not (self.custom_operators and self._skip_this(level)) and self._use_custom_operator(level):
             return
 
         if level.t1 is level.t2:
