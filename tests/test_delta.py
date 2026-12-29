@@ -3058,3 +3058,15 @@ class TestDeltaCompareFunc:
         assert [item for item in result if "id" not in item] == [], \
             "Phantom entries (dicts missing 'id') found in result"
         assert result == t2
+
+
+@pytest.mark.parametrize('t1, t2', [
+    ([1], [1, True]),
+    ([1], [True, 1]),
+    ([1], [1, 1.0]),
+    ([0, 'x'], ['x', 0, False]),
+])
+def test_delta_ignore_order_keeps_items_that_are_equal_to_added_items(t1, t2):
+    options = {'ignore_order': True, 'report_repetition': True}
+    result = t1 + Delta(DeepDiff(t1, t2, **options), raise_errors=True)
+    assert not DeepDiff(result, t2, **options)

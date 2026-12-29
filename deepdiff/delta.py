@@ -63,6 +63,16 @@ class DeltaNumpyOperatorOverrideError(ValueError):
     pass
 
 
+def _item_key(obj):
+    """
+    1, 1.0 and True are equal in Python, but they are different items to DeepDiff.
+    A NumPy array has a single dtype, so its items are compared by value only.
+    """
+    if isinstance(obj, np_ndarray):
+        return lambda item: item
+    return lambda item: (type(item), item)
+
+
 class Delta:
 
     __doc__ = doc
@@ -762,12 +772,13 @@ class Delta:
         """
         A generator that gets the old values in an iterable when the order was supposed to be ignored.
         """
+        item_key = _item_key(obj)
         old_obj_index = -1
         max_len = len(obj) - 1
         while old_obj_index < max_len:
             old_obj_index += 1
             current_old_obj = obj[old_obj_index]
-            if current_old_obj in fixed_indexes_values:
+            if item_key(current_old_obj) in fixed_indexes_values:
                 continue
             if old_obj_index in remove_indexes_per_path:
                 expected_obj_to_delete = remove_indexes_per_path.pop(old_obj_index)
@@ -812,7 +823,8 @@ class Delta:
             # copying both these dictionaries since we don't want to mutate them.
             fixed_indexes_per_path = fixed_indexes.get(path, dict_()).copy()
             remove_indexes_per_path = remove_indexes.get(path, dict_()).copy()
-            fixed_indexes_values = AnySet(fixed_indexes_per_path.values())
+            item_key = _item_key(obj)
+            fixed_indexes_values = AnySet(map(item_key, fixed_indexes_per_path.values()))
 
             new_obj = []
             # Numpy's NdArray does not like the bool function.
