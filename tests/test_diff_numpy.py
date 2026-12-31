@@ -125,6 +125,30 @@ NUMPY_CASES = {
         'deepdiff_kwargs': {'significant_digits': 0},
         'expected_result': {'values_changed': {'root[0]': {'old_value': 1, 'new_value': 2}}},
     },
+    'numpy_zero_dimensional_rounding_boundary': {
+        't1': np.array(1.04),
+        't2': np.array(1.06),
+        'deepdiff_kwargs': {'significant_digits': 1},
+        'expected_result': {'values_changed': {'root': {'old_value': 1.04, 'new_value': 1.06}}},
+    },
+    'numpy_zero_dimensional_same_rounded_value': {
+        't1': np.array(1.02),
+        't2': np.array(1.04),
+        'deepdiff_kwargs': {'significant_digits': 1},
+        'expected_result': {},
+    },
+    'numpy_zero_dimensional_and_python_scalar': {
+        't1': np.array(1.0),
+        't2': 1.0,
+        'deepdiff_kwargs': {'significant_digits': 1, 'ignore_numeric_type_changes': True},
+        'expected_result': {},
+    },
+    'numpy_zero_dimensional_and_vector': {
+        't1': np.array(1.0),
+        't2': np.array([1.0]),
+        'deepdiff_kwargs': {'significant_digits': 1},
+        'expected_result': {'values_changed': {'root': {'old_value': np.array(1.0), 'new_value': np.array([1.0])}}},
+    },
     'numpy_matching_nan_zero_digits': {
         't1': np.array([1.0, np.nan]),
         't2': np.array([1.0, np.nan]),
@@ -198,3 +222,9 @@ class TestNumpy:
     def test_numpy(self, test_name, t1, t2, deepdiff_kwargs, expected_result):
         diff = DeepDiff(t1, t2, **deepdiff_kwargs)
         assert expected_result == diff, f"test_numpy {test_name} failed."
+
+    def test_complex_nan_does_not_hide_a_changed_component(self):
+        t1 = np.array([complex(np.nan, 1), complex(2.01, np.nan)])
+        t2 = np.array([complex(np.nan, 3), complex(2.02, np.nan)])
+        diff = DeepDiff(t1, t2, significant_digits=1)
+        assert set(diff['values_changed']) == {'root[0]'}

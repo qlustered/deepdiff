@@ -2067,6 +2067,10 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             # which means numpy module needs to be available. So np can't be None.
             raise ImportError(CANT_FIND_NUMPY_MSG)  # pragma: no cover
 
+        # Ignoring numeric type changes can pair an array with a Python scalar.
+        if np.isscalar(level.t2):
+            level.t2 = np.asarray(level.t2)
+
         if (self.ignore_order_func and not self.ignore_order_func(level)) or not self.ignore_order:
             # An absolute tolerance can hide differences across a rounding boundary.
             # Leave significant_digits and number_format_notation to _diff_numbers.
@@ -2075,8 +2079,23 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             equal_nan = self.ignore_nan_inequality or self.significant_digits is not None
             if equal_nan:
                 equal_nan = all(t.dtype.kind in 'fcmM' for t in (level.t1, level.t2))
-            if np.array_equal(level.t1, level.t2, equal_nan=equal_nan):
+            if equal_nan and (np.iscomplexobj(level.t1) or np.iscomplexobj(level.t2)):
+                # With equal_nan=True, NumPy treats a NaN in either part as a
+                # match for the entire complex value. Check both parts instead.
+                real_equal = np.array_equal(level.t1.real, level.t2.real, equal_nan=True)
+                if real_equal and np.array_equal(level.t1.imag, level.t2.imag, equal_nan=True):
+                    return
+            elif np.array_equal(level.t1, level.t2, equal_nan=equal_nan):
                 return
+
+        # Zero-dimensional arrays contain one scalar and cannot be iterated.
+        if not level.t1.shape or not level.t2.shape:
+            if level.t1.shape != level.t2.shape:
+                self._report_result('values_changed', level, local_tree=local_tree)
+            else:
+                level.t1, level.t2 = level.t1[()], level.t2[()]
+                self._diff(level, parents_ids, local_tree=local_tree)
+            return
 
         # compare array meta-data
         _original_type = level.t1.dtype
