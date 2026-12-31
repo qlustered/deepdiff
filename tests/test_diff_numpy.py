@@ -113,6 +113,30 @@ NUMPY_CASES = {
         },
         'expected_result': {'values_changed': {'root[2]': {'new_value': 4.0, 'old_value': 3.0}}}
     },
+    'numpy_rounding_boundary': {
+        't1': np.array([1.04, 2.01]),
+        't2': np.array([1.06, 2.02]),
+        'deepdiff_kwargs': {'significant_digits': 1},
+        'expected_result': {'values_changed': {'root[0]': {'old_value': 1.04, 'new_value': 1.06}}},
+    },
+    'numpy_integer_zero_digits': {
+        't1': np.array([1]),
+        't2': np.array([2]),
+        'deepdiff_kwargs': {'significant_digits': 0},
+        'expected_result': {'values_changed': {'root[0]': {'old_value': 1, 'new_value': 2}}},
+    },
+    'numpy_matching_nan_zero_digits': {
+        't1': np.array([1.0, np.nan]),
+        't2': np.array([1.0, np.nan]),
+        'deepdiff_kwargs': {'significant_digits': 0},
+        'expected_result': {},
+    },
+    'numpy_string_with_numeric_options': {
+        't1': np.array(['a', 'b']),
+        't2': np.array(['a', 'c']),
+        'deepdiff_kwargs': {'significant_digits': 1, 'ignore_nan_inequality': True},
+        'expected_result': {'values_changed': {'root[1]': {'old_value': 'b', 'new_value': 'c'}}},
+    },
     'numpy_almost_equal': {
         't1': np.array([1.0, 2.3333333333333]),
         't2': np.array([1.0, 2.33333334]),

@@ -2068,19 +2068,15 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
             raise ImportError(CANT_FIND_NUMPY_MSG)  # pragma: no cover
 
         if (self.ignore_order_func and not self.ignore_order_func(level)) or not self.ignore_order:
-            # fast checks
-            if self.significant_digits is None:
-                if np.array_equal(level.t1, level.t2, equal_nan=self.ignore_nan_inequality):
-                    return  # all good
-            else:
-                try:
-                    np.testing.assert_almost_equal(level.t1, level.t2, decimal=self.significant_digits)
-                except TypeError:
-                    np.array_equal(level.t1, level.t2, equal_nan=self.ignore_nan_inequality)
-                except AssertionError:
-                    pass    # do detailed checking below
-                else:
-                    return  # all good
+            # An absolute tolerance can hide differences across a rounding boundary.
+            # Leave significant_digits and number_format_notation to _diff_numbers.
+            # Preserve the old precision check's treatment of matching NaNs, but
+            # only pass equal_nan=True for dtypes that support NumPy's isnan.
+            equal_nan = self.ignore_nan_inequality or self.significant_digits is not None
+            if equal_nan:
+                equal_nan = all(t.dtype.kind in 'fcmM' for t in (level.t1, level.t2))
+            if np.array_equal(level.t1, level.t2, equal_nan=equal_nan):
+                return
 
         # compare array meta-data
         _original_type = level.t1.dtype
