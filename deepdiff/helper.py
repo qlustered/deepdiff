@@ -512,10 +512,9 @@ def number_to_string(number: Any, significant_digits: int, number_format_notatio
         imag = imag if imag.startswith("-") else "+" + imag
         number = number.__class__("{}{}j".format(real, imag))  # type: ignore
     else:
+        # Formatting already handles zero decimal places. Converting the
+        # rounded value to int would reject NaN and infinities.
         number = round(number=number, ndigits=significant_digits)  # type: ignore
-
-        if significant_digits == 0:
-            number = int(number)  # type: ignore
 
     if number == 0.0:
         # Special case for 0: "-0.xx" should compare equal to "0.xx"

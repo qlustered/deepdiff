@@ -199,6 +199,11 @@ class TestHelper:
             assert st1 == expected_result[0]
             assert st2 == expected_result[1]
 
+    @pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+    @pytest.mark.parametrize("notation", ["f", "e"])
+    def test_number_to_string_nonfinite_zero_digits(self, value, notation):
+        assert number_to_string(float(value), significant_digits=0, number_format_notation=notation) == value
+
     def test_number_to_string_with_invalid_notation(self):
         with pytest.raises(ValueError):
             number_to_string(10, significant_digits=4, number_format_notation='blah')
