@@ -1,4 +1,5 @@
 import pytest
+from deepdiff import DeepDiff, Delta
 from deepdiff.path import _path_to_elements, GET, GETATTR, extract, parse_path, stringify_path, _add_to_elements
 
 
@@ -74,3 +75,11 @@ def test__add_to_elements(test_num, elem, inside, expected):
     elements = []
     _add_to_elements(elements, elem, inside)
     assert expected == elements
+
+
+def test_bytes_dictionary_keys_in_path():
+    t1 = {b'a': 1}
+    t2 = {b'a': 2}
+    diff = DeepDiff(t1, t2)
+    assert diff == {"values_changed": {"root[b'a']": {"new_value": 2, "old_value": 1}}}
+    assert t2 == t1 + Delta(diff)
