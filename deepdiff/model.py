@@ -946,6 +946,9 @@ class ChildRelationship:
         param = self.param
         if isinstance(param, strings):
             result = stringify_element(param, quote_str=self.quote_str)
+        elif type(param) is int:
+            # The most common case, a list index. No need to parse the repr to know that it is valid.
+            result = repr(param)
         elif isinstance(param, tuple):  # Currently only for numpy ndarrays
             result = ']['.join(map(repr, param))
         elif hasattr(param, '__dataclass_fields__'):
