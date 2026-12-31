@@ -598,6 +598,14 @@ class DeepDiff(ResultDict, SerializationMixin, DistanceMixin, DeepDiffProtocol, 
         Check whether this comparison should be skipped because one of the objects to compare meets exclusion criteria.
         :rtype: bool
         """
+        if not (self.exclude_paths or self.exclude_glob_paths
+                or self.include_paths or self.include_glob_paths
+                or self.exclude_regex_paths or self.exclude_types_tuple
+                or self.exclude_obj_callback or self.exclude_obj_callback_strict
+                or self.include_obj_callback or self.include_obj_callback_strict):
+            # Building the path of every level is slow, so don't unless it is needed.
+            return False
+
         level_path = level.path()
         skip = False
         if self.exclude_paths and level_path in self.exclude_paths:

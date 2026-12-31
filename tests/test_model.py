@@ -148,6 +148,16 @@ class TestDiffLevel:
         # Provides textual path all the way through
         assert self.lowest.path("self.t1") == "self.t1[1337].a"
 
+    @pytest.mark.parametrize('param, expected', [
+        (0, '[0]'),
+        (-3, '[-3]'),
+        (10 ** 30, '[' + '1' + '0' * 30 + ']'),
+        (True, '[True]'),
+        (1.5, '[1.5]'),
+    ])
+    def test_param_repr_of_numbers(self, param, expected):
+        assert expected == DictRelationship({param: 1}, 1, param).get_param_repr()
+
     def test_path_output_list(self):
         # Provides textual path all the way through
         assert self.lowest.path(output_format="list") == [1337, 'a']
