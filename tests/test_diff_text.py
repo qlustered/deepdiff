@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import List
 from decimal import Decimal
 from deepdiff import DeepDiff
+from deepdiff.model import DiffLevel
 from deepdiff.helper import pypy3, PydanticBaseModel, np_float64
 from tests import CustomClass
 
@@ -1572,6 +1573,22 @@ class TestDeepDiffText:
         t2 = {"log": l2, 2: 1337}
         ddiff = DeepDiff(t1, t2, exclude_types={logging.Logger})
         assert {} == ddiff
+
+    def test_no_paths_are_built_for_equal_items_without_filters(self, monkeypatch):
+        calls = []
+        original_path = DiffLevel.path
+
+        def path(self, *args, **kwargs):
+            calls.append(self)
+            return original_path(self, *args, **kwargs)
+
+        monkeypatch.setattr(DiffLevel, 'path', path)
+        t1 = {'a': [{'b': 1}, {'b': 2}]}
+        t2 = {'a': [{'b': 1}, {'b': 2}]}
+        assert {} == DeepDiff(t1, t2)
+        assert not calls
+        assert {} == DeepDiff(t1, t2, exclude_paths=["root['c']"])
+        assert calls
 
     def test_skip_path1(self):
         t1 = {
