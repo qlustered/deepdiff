@@ -300,6 +300,19 @@ class TestDeepSearch:
         result = {"matched_values": {'root[1]', 'root[2]', 'root[3]'}}
         assert DeepSearch(obj, item, verbose_level=1, case_sensitive=False) == result
 
+    @pytest.mark.parametrize("container", [bytes, memoryview])
+    @pytest.mark.parametrize("needle", [bytes, memoryview])
+    def test_binary_substring(self, container, needle):
+        value = container(b"\x00\xffTag\x01")
+        data = {"payload": value}
+        item = needle(b"\xfftag")
+        result = DeepSearch(data, item, verbose_level=2)
+        assert result == {"matched_values": {"root['payload']": value}}
+        assert not DeepSearch(data, item, case_sensitive=True)
+        assert not DeepSearch(data, item, match_string=True)
+        exact = needle(b"\x00\xffTag\x01")
+        assert DeepSearch(data, exact, match_string=True) == {"matched_values": {"root['payload']"}}
+
     def test_case_sensitive_of_str_in_list(self):
         obj = ["a", "bb", "BBC", "aBbB"]
         item = "BB"
