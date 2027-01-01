@@ -287,6 +287,12 @@ class DeepSearch(Dict[str, Union[Dict[str, Any], SetOrdered, List[str]]]):
         is_matched = False
         if self.use_regexp and isinstance(item, type(re.compile(''))):
             is_matched = bool(item.search(str(obj_text)))
+        elif isinstance(obj, (bytes, memoryview)) and isinstance(item, (bytes, memoryview)):
+            # Search the contents, not the bytes repr or memory address.
+            data, query = bytes(obj), bytes(item)
+            if not self.case_sensitive:
+                data, query = data.lower(), query.lower()
+            is_matched = query == data if self.match_string else query in data
         elif (self.match_string and str(item) == str(obj_text)) or (not self.match_string and str(item) in str(obj_text)):
             is_matched = True
         if is_matched:
