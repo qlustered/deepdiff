@@ -531,14 +531,14 @@ def load_path_content(path, file_type=None):
     if file_type is None:
         file_type = path.split('.')[-1]
     if file_type == 'json':
-        with open(path, 'r') as the_file:
+        with open(path, 'r', encoding='utf-8') as the_file:
             content = json_loads(the_file.read())
     elif file_type in {'yaml', 'yml'}:
         try:
             import yaml
         except ImportError:  # pragma: no cover.
             raise ImportError('Pyyaml needs to be installed.') from None  # pragma: no cover.
-        with open(path, 'r') as the_file:
+        with open(path, 'r', encoding='utf-8') as the_file:
             content = yaml.safe_load(the_file)
     elif file_type == 'toml':
         import tomllib
@@ -599,7 +599,7 @@ def save_content_to_path(content, path, file_type=None, keep_backup=True):
 
 def _save_content(content, path, file_type, keep_backup=True):
     if file_type == 'json':
-        with open(path, 'w') as the_file:
+        with open(path, 'w', encoding='utf-8') as the_file:
             content = json_dumps(content)
             the_file.write(content)  # type: ignore
     elif file_type in {'yaml', 'yml'}:
@@ -607,7 +607,7 @@ def _save_content(content, path, file_type, keep_backup=True):
             import yaml
         except ImportError:  # pragma: no cover.
             raise ImportError('Pyyaml needs to be installed.') from None  # pragma: no cover.
-        with open(path, 'w') as the_file:
+        with open(path, 'w', encoding='utf-8') as the_file:
             content = yaml.safe_dump(content, stream=the_file)
     elif file_type == 'toml':
         try:

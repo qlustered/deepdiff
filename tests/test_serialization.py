@@ -3,6 +3,7 @@ from ipaddress import IPv4Address
 import os
 import json
 import sys
+import subprocess
 import pytest
 import datetime
 import numpy as np
@@ -216,6 +217,26 @@ class TestLoadContet:
         path = os.path.join(FIXTURES_DIR, path1)
         result = load_path_content(path)
         assert validate(result)
+
+    @pytest.mark.parametrize('extension', ['json', 'yaml'])
+    def test_load_and_save_path_content_as_utf8(self, tmp_path, extension):
+        # The locale encoding is ASCII on Linux and the ANSI code page on
+        # Windows in the subprocess, so the files must not depend on it.
+        source = tmp_path / f'source.{extension}'
+        source.write_bytes('{"name": "caf\u00e9 \u4e2d\u6587 \U0001f680"}'.encode('utf-8'))
+        target = tmp_path / f'target.{extension}'
+        code = (
+            'import sys; from deepdiff.serialization import load_path_content, _save_content; '
+            'content = load_path_content(sys.argv[1]); '
+            'assert content == {"name": "caf\\u00e9 \\u4e2d\\u6587 \\U0001f680"}, ascii(content); '
+            '_save_content(content, sys.argv[2], sys.argv[3])'
+        )
+        env = dict(os.environ, LC_ALL='C', PYTHONUTF8='0', PYTHONCOERCECLOCALE='0')
+        result = subprocess.run(
+            [sys.executable, '-c', code, str(source), str(target), extension],
+            capture_output=True, env=env, check=False)
+        assert result.returncode == 0, result.stderr
+        assert load_path_content(str(target)) == {'name': 'caf\u00e9 \u4e2d\u6587 \U0001f680'}
 
     def test_load_path_content_when_unsupported_format(self):
         path = os.path.join(FIXTURES_DIR, 't1.unsupported')
