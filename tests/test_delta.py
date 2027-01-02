@@ -3058,3 +3058,15 @@ class TestDeltaCompareFunc:
         assert [item for item in result if "id" not in item] == [], \
             "Phantom entries (dicts missing 'id') found in result"
         assert result == t2
+
+
+@pytest.mark.parametrize("t1, t2", [
+    ({(1, 2): 5}, {(1, 2): 6}),
+    ({(1, 2): 5}, {}),
+    ({}, {(1, 2): 5}),
+    ({("a",): 1}, {}),
+    ({(1, "a]b"): {("x", 2.5): 1}}, {(1, "a]b"): {("x", 2.5): 2}}),
+    ({1: {(1,): [1]}}, {1: {(1,): [2]}}),
+])
+def test_delta_with_tuple_dict_keys(t1, t2):
+    assert t1 + Delta(DeepDiff(t1, t2), raise_errors=True) == t2

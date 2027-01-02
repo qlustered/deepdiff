@@ -107,8 +107,10 @@ def _path_to_elements(path, root_element=DEFAULT_FIRST_ELEMENT):
                 if inside_quotes:
                     quote_used = char
                 else:
-                    _add_to_elements(elements, elem, inside)
-                    elem = ''
+                    # a quoted string inside a tuple key is only part of the element
+                    if not elem.startswith('('):
+                        _add_to_elements(elements, elem, inside)
+                        elem = ''
                     quote_used = ''
         elif inside_quotes:
             elem += char
