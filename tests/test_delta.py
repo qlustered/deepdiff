@@ -3067,6 +3067,7 @@ class TestDeltaCompareFunc:
     ({("a",): 1}, {}),
     ({(1, "a]b"): {("x", 2.5): 1}}, {(1, "a]b"): {("x", 2.5): 2}}),
     ({1: {(1,): [1]}}, {1: {(1,): [2]}}),
+    ({('a\'b"c', "d\\e"): 1}, {('a\'b"c', "d\\e"): 2}),
 ])
 def test_delta_with_tuple_dict_keys(t1, t2):
     assert t1 + Delta(DeepDiff(t1, t2), raise_errors=True) == t2

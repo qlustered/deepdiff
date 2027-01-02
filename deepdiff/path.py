@@ -57,7 +57,7 @@ def _add_to_elements(elements, elem, inside):
             elements.append((SINGLE_WILDCARD if elem == '*' else MULTI_WILDCARD, action))
             return
         remove_quotes = False
-        if '𝆺𝅥𝅯' in elem or '\\' in elem:
+        if '𝆺𝅥𝅯' in elem or ('\\' in elem and not elem.startswith('(')):
             remove_quotes = True
         else:
             try:
@@ -99,6 +99,8 @@ def _path_to_elements(path, root_element=DEFAULT_FIRST_ELEMENT):
     for char in path:
         if prev_char == '𝆺𝅥𝅯':
             elem += char
+        elif inside_quotes and elem.startswith('(') and (len(elem) - len(elem.rstrip('\\'))) % 2:
+            elem += char  # escaped character inside a tuple key's string
         elif char in {'"', "'"}:
             elem += char
             # If we are inside and the quote is not what we expected, the quote is not closing
